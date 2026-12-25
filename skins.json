@@ -1,0 +1,212 @@
+{
+ "waldtarn": {
+  "name": "Waldgänger",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300
+ },
+ "schneetarn": {
+  "name": "Schneeläufer",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300
+ },
+ "zucker": {
+  "name": "Zuckerwatte",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300
+ },
+ "rabe": {
+  "name": "Rabenfeder",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 900,
+  "kristalle": 300
+ },
+ "fuchs": {
+  "name": "Fuchsbau",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500
+ },
+ "hirsch": {
+  "name": "Frosthirsch",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500
+ },
+ "wespe": {
+  "name": "Stahlwespe",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500
+ },
+ "gold": {
+  "name": "Goldschmied",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1500,
+  "kristalle": 500
+ },
+ "tiefsee": {
+  "name": "Tiefseetaucher",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500
+ },
+ "drache": {
+  "name": "Drachenhaut",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
+ "glut": {
+  "name": "Glutgeist",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
+ "nordlicht": {
+  "name": "Nordlicht",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
+ "sterne": {
+  "name": "Sternenwanderer",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
+ "kristall": {
+  "name": "Kristallkönig",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
+ "w_wald": {
+  "name": "Waldtarn",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100
+ },
+ "w_sand": {
+  "name": "Wüstentarn",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100
+ },
+ "w_schnee": {
+  "name": "Schneetarn",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100
+ },
+ "w_kirsche": {
+  "name": "Kirschblüte",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100
+ },
+ "w_tiger": {
+  "name": "Tigerfell",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100
+ },
+ "w_wabe": {
+  "name": "Wabenstock",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200
+ },
+ "w_eis": {
+  "name": "Eiszapfen",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200
+ },
+ "w_goldader": {
+  "name": "Goldader",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200
+ },
+ "w_marmor": {
+  "name": "Marmor",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200
+ },
+ "w_perl": {
+  "name": "Perlmutt",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200
+ },
+ "w_gift": {
+  "name": "Giftader",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200
+ },
+ "w_drache": {
+  "name": "Drachenschuppe",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300
+ },
+ "w_lava": {
+  "name": "Lavastrom",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300
+ },
+ "w_nord": {
+  "name": "Polarnacht",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300
+ },
+ "w_sterne": {
+  "name": "Sternenstaub",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300
+ },
+ "w_gold": {
+  "name": "Vollgold",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1200,
+  "kristalle": 300
+ }
+}
