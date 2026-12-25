@@ -1,0 +1,123 @@
+// Glutkern server: puts strangers into rooms and relays their packets.
+// One player of a room is the host (id 1) and runs the match; the server never looks into game data.
+const http = require('http');
+const { WebSocketServer } = require('ws');
+const { randomInt } = require('crypto');
+
+const PORT = Number(process.env.PORT) || 27470;
+const MAX_ROOM = 10, MAX_ROOMS = 200, MAX_PER_IP = 20, MAX_ALL = 800;
+const MAX_MSG = 64 * 1024, MAX_BYTES_S = 512 * 1024, MAX_MSGS_S = 400, MAX_BACKLOG = 2 * 1024 * 1024;
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rooms = new Map(); // code -> { code, ver, mode, open, public, peers: Map(id -> ws) }
+const ips = new Map();
+
+const say = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+
+function newCode() {
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 6; i++) c += ABC[randomInt(ABC.length)];
+    if (!rooms.has(c)) return c;
+  }
+}
+function join(ws, room) {
+  const host = room.peers.size === 0;
+  let id = 1;
+  if (!host) do { id = randomInt(2, 0x7ffffffe); } while (room.peers.has(id));
+  ws.room = room; ws.id = id;
+  const others = [...room.peers.keys()];
+  room.peers.set(id, ws);
+  say(ws, { t: 'drin', id, code: room.code, peers: others });
+  for (const p of room.peers.values()) if (p !== ws) say(p, { t: 'neu', id });
+}
+function create(ws, ver, mode, pub) {
+  if (rooms.size >= MAX_ROOMS) return say(ws, { t: 'nein', grund: 'voll' });
+  const room = { code: newCode(), ver, mode, open: true, public: pub, peers: new Map() };
+  rooms.set(room.code, room);
+  join(ws, room);
+}
+function leave(ws) {
+  const r = ws.room;
+  if (!r) return;
+  ws.room = null;
+  r.peers.delete(ws.id);
+  if (ws.id === 1) { // without its host a room is over
+    rooms.delete(r.code);
+    for (const p of r.peers.values()) { p.room = null; say(p, { t: 'ende' }); p.close(1000); }
+  } else for (const p of r.peers.values()) say(p, { t: 'weg', id: ws.id });
+}
+function control(ws, m) {
+  const ver = text(m.v, 12), mode = text(m.mode, 12);
+  if (m.t === 'suche' && !ws.room) {
+    let best = null;
+    for (const r of rooms.values())
+      if (r.open && r.public && r.ver === ver && r.mode === mode && r.peers.size < MAX_ROOM && (!best || r.peers.size > best.peers.size)) best = r;
+    if (best) join(ws, best); else create(ws, ver, mode, true);
+  } else if (m.t === 'privat' && !ws.room) create(ws, ver, mode, false);
+  else if (m.t === 'code' && !ws.room) {
+    const r = rooms.get(text(m.code, 6).toUpperCase());
+    if (!r || !r.open) say(ws, { t: 'nein', grund: 'code' });
+    else if (r.ver !== ver) say(ws, { t: 'nein', grund: 'version' });
+    else if (r.peers.size >= MAX_ROOM) say(ws, { t: 'nein', grund: 'voll' });
+    else join(ws, r);
+  } else if (ws.room && ws.id === 1) {
+    if (m.t === 'oeffnen') { ws.room.public = true; ws.room.mode = mode; }
+    else if (m.t === 'start') ws.room.open = false;
+    else if (m.t === 'raus') { const p = ws.room.peers.get(m.id); if (p && p !== ws) p.close(1000); }
+  }
+}
+function relay(ws, b) { // first 4 bytes: receiver (0 = all, -x = all but x), replaced by the sender
+  const r = ws.room;
+  if (!r || b.length < 6) return;
+  const to = b.readInt32LE(0);
+  if (ws.id !== 1 && to !== 1) return; // guests only talk to the host
+  b.writeInt32LE(ws.id, 0);
+  const lossy = b[4] !== 2;
+  const send = (p) => {
+    if (p.readyState !== 1) return;
+    if (p.bufferedAmount > MAX_BACKLOG) return p.terminate();
+    if (lossy && p.bufferedAmount > 48 * 1024) return; // slow line: drop old positions, keep events
+    p.send(b, { binary: true });
+  };
+  if (to > 0) { const p = r.peers.get(to); if (p) send(p); }
+  else for (const [id, p] of r.peers) if (p !== ws && id !== -to) send(p);
+}
+
+const server = http.createServer((q, a) => {
+  a.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  let n = 0;
+  for (const r of rooms.values()) n += r.peers.size;
+  a.end(`Glutkern-Server laeuft. Spieler: ${n}, Raeume: ${rooms.size}\n`);
+});
+const wss = new WebSocketServer({ server, maxPayload: MAX_MSG, perMessageDeflate: false });
+wss.on('connection', (ws, q) => {
+  const ip = String(q.headers['x-forwarded-for'] || q.socket.remoteAddress || '').split(',')[0].trim();
+  const n = (ips.get(ip) || 0) + 1;
+  ips.set(ip, n);
+  ws.on('close', () => { leave(ws); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
+  ws.on('error', () => ws.terminate());
+  if (n > MAX_PER_IP || wss.clients.size > MAX_ALL) return ws.close(1008);
+  q.socket.setNoDelay(true);
+  ws.alive = true; ws.room = null; ws.bytes = 0; ws.msgs = 0; ws.born = Date.now();
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', (d, bin) => {
+    ws.bytes += d.length; ws.msgs++;
+    if (ws.bytes > MAX_BYTES_S * 5 || ws.msgs > MAX_MSGS_S * 5) return ws.terminate();
+    if (bin) return relay(ws, d);
+    if (d.length > 500) return;
+    let m;
+    try { m = JSON.parse(d.toString()); } catch { return; }
+    if (m && typeof m === 'object') control(ws, m);
+  });
+});
+setInterval(() => {
+  for (const ws of wss.clients) {
+    ws.bytes = 0; ws.msgs = 0;
+    if (!ws.room && Date.now() - ws.born > 20000) { ws.terminate(); continue; }
+  }
+}, 5000);
+setInterval(() => {
+  for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
+}, 20000);
+server.listen(PORT, () => console.log('Glutkern-Server laeuft auf Port ' + PORT));
