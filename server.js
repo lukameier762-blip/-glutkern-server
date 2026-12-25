@@ -3,6 +3,7 @@
 const http = require('http');
 const { WebSocketServer } = require('ws');
 const { randomInt } = require('crypto');
+const konto = require('./konto');
 
 const PORT = Number(process.env.PORT) || 27470;
 const MAX_ROOM = 10, MAX_ROOMS = 200, MAX_PER_IP = 20, MAX_ALL = 800;
@@ -28,8 +29,9 @@ function join(ws, room) {
   ws.room = room; ws.id = id;
   const others = [...room.peers.keys()];
   room.peers.set(id, ws);
-  say(ws, { t: 'drin', id, code: room.code, peers: others });
-  for (const p of room.peers.values()) if (p !== ws) say(p, { t: 'neu', id });
+  const wirt = room.peers.get(1);
+  say(ws, { t: 'drin', id, code: room.code, peers: others, wirt: wirt && wirt.besitz });
+  for (const p of room.peers.values()) if (p !== ws) say(p, { t: 'neu', id, besitz: ws.besitz });
 }
 function create(ws, ver, mode, pub) {
   if (rooms.size >= MAX_ROOMS) return say(ws, { t: 'nein', grund: 'voll' });
@@ -84,7 +86,9 @@ function relay(ws, b) { // first 4 bytes: receiver (0 = all, -x = all but x), re
   else for (const [id, p] of r.peers) if (p !== ws && id !== -to) send(p);
 }
 
-const server = http.createServer((q, a) => {
+const adresse = (q) => String(q.headers['x-forwarded-for'] || q.socket.remoteAddress || '').split(',')[0].trim();
+const server = http.createServer(async (q, a) => {
+  if (await konto.http(q, a, adresse(q))) return;
   a.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
   let n = 0;
   for (const r of rooms.values()) n += r.peers.size;
@@ -92,7 +96,7 @@ const server = http.createServer((q, a) => {
 });
 const wss = new WebSocketServer({ server, maxPayload: MAX_MSG, perMessageDeflate: false });
 wss.on('connection', (ws, q) => {
-  const ip = String(q.headers['x-forwarded-for'] || q.socket.remoteAddress || '').split(',')[0].trim();
+  const ip = adresse(q);
   const n = (ips.get(ip) || 0) + 1;
   ips.set(ip, n);
   ws.on('close', () => { leave(ws); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
@@ -108,7 +112,10 @@ wss.on('connection', (ws, q) => {
     if (d.length > 500) return;
     let m;
     try { m = JSON.parse(d.toString()); } catch { return; }
-    if (m && typeof m === 'object') control(ws, m);
+    if (!m || typeof m !== 'object') return;
+    if (ws.room || ws.fragt) { if (ws.room) control(ws, m); return; }
+    ws.fragt = true; // look up which skins belong to this player, then let them in
+    konto.besitzVon(m.k).then((b) => { ws.besitz = b; ws.fragt = false; if (ws.readyState === 1) control(ws, m); });
   });
 });
 setInterval(() => {
@@ -120,4 +127,5 @@ setInterval(() => {
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
 }, 20000);
+konto.start();
 server.listen(PORT, () => console.log('Glutkern-Server laeuft auf Port ' + PORT));
