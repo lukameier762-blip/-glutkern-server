@@ -30,7 +30,7 @@ function pruefeModus() {
 }
 const [MODUS, GRUND] = pruefeModus();
 
-let pool = null, bereit = false;
+let pool = null, bereit = false, raeume = () => 0, rauswurf = () => {};
 const q = (t, p) => pool.query(t, p);
 async function start() {
   console.log(`Konten: ${DB ? 'an' : 'aus (DATABASE_URL fehlt)'} · Bezahlen: ${MODUS} (${GRUND})`);
@@ -50,6 +50,7 @@ async function start() {
           stripe text, zahlung text, zurueck int not null default 0, am timestamptz not null default now(), bezahlt timestamptz);
         create index if not exists b_konto on bestellung(konto); create index if not exists b_zahlung on bestellung(zahlung);
         create table if not exists widerruf(id serial primary key, bestellung text not null, name text not null, mail text not null, ergebnis text not null, am timestamptz not null default now());`);
+      await q(G.SCHEMA);
       bereit = true; console.log('Datenbank bereit'); return;
     } catch (e) { console.error('Datenbank nicht erreichbar:', e.message); await new Promise((r) => setTimeout(r, Math.min(60000, 3000 * (i + 1)))); }
   }
@@ -107,12 +108,22 @@ const geheim = async (pw) => { const s = crypto.randomBytes(16); return s.toStri
 async function stimmt(pw, g) { const [s, h] = g.split(':'); return crypto.timingSafeEqual(await kdf(pw, Buffer.from(s, 'hex')), Buffer.from(h, 'hex')); }
 const nameOk = (n) => typeof n === 'string' && /^[A-Za-z0-9ÄÖÜäöüß_\-]{3,14}$/.test(n);
 const pwOk = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 72;
-async function wer(req) {
+const kMerk = new Map(); // login token -> { t, k }, one minute, only for calls that change nothing
+const vergissKonto = (id) => { for (const [t, m] of kMerk) if (m.k.id === id) kMerk.delete(t); };
+async function wer(req, merk = false, gesperrtOk = false) {
   const t = String(req.headers.authorization || '').replace(/^Bearer /, '');
-  if (t.length !== 64) throw new Nein('Bitte melde dich an.', 401);
-  const r = await q('select k.* from sitzung s join konto k on k.id=s.konto where s.token=$1 and s.bis>now()', [hash(t)]);
-  if (!r.rows[0]) throw new Nein('Bitte melde dich neu an.', 401);
-  return r.rows[0];
+  if (!/^[0-9a-f]{64}$/.test(t)) throw new Nein('Bitte melde dich an.', 401);
+  const h = hash(t), m = kMerk.get(h); let k = merk && m && Date.now() - m.t < 60000 ? m.k : null;
+  if (!k) {
+    k = (await q('select k.* from sitzung s join konto k on k.id=s.konto where s.token=$1 and s.bis>now()', [h])).rows[0];
+    if (!k) throw new Nein('Bitte melde dich neu an.', 401);
+    if (kMerk.size > 5000) kMerk.clear(); kMerk.set(h, { t: Date.now(), k });
+    const g = String(req.headers['x-geraet'] || '');
+    if (/^[0-9a-f]{64}$/.test(g) && g !== k.geraet) { k.geraet = g; await q('update konto set geraet=$2 where id=$1', [k.id, g]); }
+  }
+  const s = gesperrtOk ? null : G.sperre(k) || (k.geraet && !G.rolle(k) ? await G.geraetSperre(k.geraet) : null);
+  if (s) { const e = new Nein(`Du bist gebannt (${s.bis}). Grund: ${s.grund}`, 403); e.sperre = s; throw e; }
+  return k;
 }
 async function sitzung(id) {
   const t = crypto.randomBytes(32).toString('hex');
@@ -121,7 +132,7 @@ async function sitzung(id) {
   return t;
 }
 async function stand(id) {
-  const k = (await q('select name,funken,kristalle from konto where id=$1', [id])).rows[0];
+  const v = (await q('select * from konto where id=$1', [id])).rows[0], c = await G.creatorVon(v), k = { name: v.name, funken: v.funken, kristalle: v.kristalle, rolle: G.rolle(v), creator: c ? c.code : '' };
   const b = (await q('select skin from besitz where konto=$1', [id])).rows.map((r) => r.skin);
   const o = (await q("select id,kristalle,cent,stand,to_char(bezahlt,'DD.MM.YYYY') am from bestellung where konto=$1 and stand<>'neu' order by bezahlt desc limit 6", [id])).rows;
   return { ...k, besitz: b, bestellungen: o, laden: laden(modusFuer(k.name)) };
@@ -173,9 +184,9 @@ const API = {
     return { token: await sitzung(k.id), rettung, ...(await stand(k.id)) };
   },
   async ich(req) { return stand((await wer(req)).id); },
-  async abmelden(req) { await wer(req); await q('delete from sitzung where token=$1', [hash(String(req.headers.authorization).slice(7))]); return {}; },
+  async abmelden(req) { await wer(req, false, true); await q('delete from sitzung where token=$1', [hash(String(req.headers.authorization).slice(7))]); return {}; },
   async loeschen(req, d) {
-    const k = await wer(req);
+    const k = await wer(req, false, true);
     if (zuviel('lo' + k.id, 5, 600) || !(await stimmt(String(d.pw || '').slice(0, 72), k.pw))) throw new Nein('Das Passwort stimmt nicht.', 401);
     await q('delete from konto where id=$1', [k.id]); return {};
   },
@@ -202,6 +213,7 @@ const API = {
       if (r.geld < p) throw new Nein('Dafür reicht es noch nicht.');
       await c.query(`update konto set ${mit}=${mit}-$2 where id=$1`, [k.id, p]);
       await c.query('insert into besitz(konto,skin,preis,art) values($1,$2,$3,$4)', [k.id, id, p, mit]);
+      await G.gekauft(c, k, mit, p);
     });
     return stand(k.id);
   },
@@ -216,6 +228,8 @@ const API = {
     return { url: `${BASE}/kasse/${id}` };
   },
 };
+const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS, wer, stand, vergissKonto, sicher: BASE.startsWith('https'), bereit: () => bereit, raeume: () => raeume(), rauswurf: (...x) => rauswurf(...x) });
+Object.assign(API, G.API);
 async function grenze(konto, cent) {
   const s = Number((await q("select coalesce(sum(cent),0) s from bestellung where konto=$1 and stand='bezahlt' and bezahlt>now()-interval '30 days'", [konto])).rows[0].s);
   if (s + cent > MONAT_MAX_CENT) throw new Nein(`Mehr als ${MONAT_MAX_CENT / 100} € in 30 Tagen geht nicht. Das schützt vor zu hohen Ausgaben.`);
@@ -313,12 +327,13 @@ async function widerrufen(f, ip) {
   return seite('Widerruf eingegangen', `<h1>Dein Widerruf ist eingegangen</h1><div class="k">Bestellung ${esc(nr)}<br>Konto ${esc(name)}<br>Eingang: ${esc(zeit)}<br>Vorgang W${r.w}</div><p>${r.e === 'erstattung' ? `Du bekommst <b>${euro(r.g * CENT_PRO_KR)}</b> zurück, auf demselben Weg, wie du bezahlt hast.` : 'Wir prüfen ihn und melden uns per E-Mail.'}</p><p>Speichere diese Seite als Beleg.</p>`);
 }
 const IMPRESSUM_SEITE = seite('Impressum', `<h1>Impressum</h1><p>${IMPRESSUM ? esc(IMPRESSUM).replace(/\\n|\n/g, '<br>') + (MAIL ? '<br>E-Mail: ' + esc(MAIL) : '') : 'Hier wird noch nichts verkauft. Vor dem Start kommt hier die Anschrift des Anbieters hin.'}</p>`);
-const DATENSCHUTZ_SEITE = seite('Datenschutz', `<h1>Datenschutz</h1><p>Für dein Konto speichern wir: deinen Spielnamen, dein Passwort und deinen Rettungscode (nur verschlüsselt als Prüfwert), deine Funken, Kristalle, Skins und Käufe. Eine E-Mail-Adresse brauchen wir nur bei einem Widerruf.</p><p>Beim Spielen leitet der Server die Spieldaten weiter und speichert sie nicht. Die IP-Adresse nutzen wir kurz, um Missbrauch zu bremsen.</p><p>Dein Konto löschst du im Spiel unter „Konto“. Kaufbelege müssen nach dem Gesetz länger aufbewahrt werden, dann ohne deinen Namen.</p><p>Der Server läuft bei Render, die Datenbank bei Neon, bezahlt wird über Stripe.</p>${MAIL ? `<p>Fragen: ${esc(MAIL)}</p>` : ''}`);
+const DATENSCHUTZ_SEITE = seite('Datenschutz', `<h1>Datenschutz</h1><p>Für dein Konto speichern wir: deinen Spielnamen, dein Passwort und deinen Rettungscode (nur verschlüsselt als Prüfwert), deine Funken, Kristalle, Skins, Käufe und Freunde. Damit wir Betrüger aussperren können, merken wir uns einen Prüfwert deines PCs. Daraus kann man nicht lesen, wer du bist. Eine E-Mail-Adresse brauchen wir nur bei einem Widerruf.</p><p>Beim Spielen leitet der Server die Spieldaten weiter und speichert sie nicht. Die IP-Adresse nutzen wir kurz, um Missbrauch zu bremsen.</p><p>Dein Konto löschst du im Spiel unter „Konto“. Kaufbelege müssen nach dem Gesetz länger aufbewahrt werden, dann ohne deinen Namen.</p><p>Der Server läuft bei Render, die Datenbank bei Neon, bezahlt wird über Stripe.</p>${MAIL ? `<p>Fragen: ${esc(MAIL)}</p>` : ''}`);
 
 // ---------- http ----------
 const lesen = (req, max) => new Promise((ok, nein) => { let n = 0; const t = []; req.on('data', (d) => { n += d.length; if (n > max) { nein(new Nein('Zu groß.', 413)); req.destroy(); } else t.push(d); }); req.on('end', () => ok(Buffer.concat(t))); req.on('error', nein); });
 async function http(req, res, ip) { // true when the request was handled here
   const pfad = req.url.split('?')[0], post = req.method === 'POST', api = pfad.startsWith('/api/');
+  if (await G.http(req, res, ip, pfad, lesen)) return true;
   if (!api && !/^\/(kasse\/|danke$|widerruf$|impressum$|datenschutz$|stripe$)/.test(pfad)) return false;
   const weg = (c, typ, t, h = {}) => { res.writeHead(c, { 'Content-Type': typ + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", ...h }); res.end(t); };
   const html = (t, c = 200) => weg(c, 'text/html', t), json = (o, c = 200) => weg(c, 'application/json', JSON.stringify(o));
@@ -351,8 +366,20 @@ async function http(req, res, ip) { // true when the request was handled here
   } catch (e) {
     const c = e instanceof Nein ? e.code : 500, t = e instanceof Nein ? e.message : 'Da ging etwas schief. Versuch es gleich nochmal.';
     if (c === 500) console.error(pfad, e.message);
-    if (!res.headersSent) api || pfad === '/stripe' ? json({ fehler: t }, c) : html(seite('Fehler', `<h1>Das hat nicht geklappt</h1><p>${esc(t)}</p>`), c);
+    if (!res.headersSent) api || pfad === '/stripe' ? json({ fehler: t, ...(e.sperre ? { gesperrt: e.sperre } : {}) }, c) : html(seite('Fehler', `<h1>Das hat nicht geklappt</h1><p>${esc(t)}</p>`), c);
     return true;
   }
 }
-module.exports = { start, http, besitzVon, MODUS };
+// Who is behind this connection, and is the door closed for him
+async function einlass(token, geraet) {
+  if (!bereit) return { besitz: null };
+  try {
+    const g = /^[0-9a-f]{64}$/.test(String(geraet || '')) ? geraet : ''; let k = null;
+    if (/^[0-9a-f]{64}$/.test(String(token || ''))) k = (await q('select k.* from sitzung s join konto k on k.id=s.konto where s.token=$1 and s.bis>now()', [hash(token)])).rows[0];
+    const s = (k && G.sperre(k)) || (g && !(k && G.rolle(k)) ? await G.geraetSperre(g) : null);
+    return { besitz: await besitzVon(token), konto: k ? k.id : 0, geraet: g, sperre: s };
+  } catch { return { besitz: MODUS === 'live' ? [] : null }; }
+}
+const verbinde = (r, w) => { raeume = r; rauswurf = w; };
+const neuigkeiten = async () => { try { return bereit ? await G.neuigkeiten() : []; } catch { return []; } };
+module.exports = { start, http, besitzVon, einlass, verbinde, neuigkeiten, MODUS };

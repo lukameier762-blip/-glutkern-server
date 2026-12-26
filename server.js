@@ -92,8 +92,9 @@ function relay(ws, b) { // first 4 bytes: receiver (0 = all, -x = all but x), re
 const adresse = (q) => String(q.headers['x-forwarded-for'] || q.socket.remoteAddress || '').split(',')[0].trim();
 const server = http.createServer(async (q, a) => {
   if (q.url === '/status') {
+    const nachrichten = await konto.neuigkeiten();
     a.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return a.end(JSON.stringify({ zu: ZU, text: ZU_TEXT }));
+    return a.end(JSON.stringify({ zu: ZU, text: ZU_TEXT, nachrichten }));
   }
   if (await konto.http(q, a, adresse(q))) return;
   a.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -123,7 +124,10 @@ wss.on('connection', (ws, q) => {
     if (!m || typeof m !== 'object') return;
     if (ws.room || ws.fragt) { if (ws.room) control(ws, m); return; }
     ws.fragt = true; // look up which skins belong to this player, then let them in
-    konto.besitzVon(m.k).then((b) => { ws.besitz = b; ws.fragt = false; if (ws.readyState === 1) control(ws, m); });
+    konto.einlass(m.k, m.g).then((e) => {
+      if (e.sperre) { say(ws, { t: 'nein', grund: 'gebannt', text: `Du bist gebannt (${e.sperre.bis}). Grund: ${e.sperre.grund}` }); return ws.close(1000); }
+      ws.besitz = e.besitz; ws.konto = e.konto; ws.geraet = e.geraet; ws.fragt = false; if (ws.readyState === 1) control(ws, m);
+    });
   });
 });
 setInterval(() => {
@@ -135,5 +139,6 @@ setInterval(() => {
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
 }, 20000);
+konto.verbinde(() => rooms.size, (id, g) => { for (const ws of wss.clients) if ((id && ws.konto === id) || (g && ws.geraet === g)) ws.close(1000); });
 konto.start();
 server.listen(PORT, () => console.log('Glutkern-Server laeuft auf Port ' + PORT + (ZU ? ' · PAUSE: niemand kommt ins Spiel' : '')));
