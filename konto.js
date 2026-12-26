@@ -76,15 +76,15 @@ function wahl(art, n, d) {
   }
   return out;
 }
-const angebot = (d = tag()) => [...wahl('fig', 2, d), ...wahl('waf', 4, d)];
+const angebot = (d = tag()) => [...wahl('fig', 4, d), ...wahl('waf', 6, d), ...wahl('hac', 3, d), ...wahl('gle', 3, d)];
+const klein = (L) => [...L.filter((k) => SKINS[k].art === 'fig').slice(0, 2), ...L.filter((k) => SKINS[k].art === 'waf').slice(0, 4)]; // what games before 3.2 can show
 const modusFuer = (name) => (MODUS === 'test' ? (TESTER.includes(name.toLowerCase()) ? 'test' : 'aus') : MODUS);
 function preis(id, modus) { // f = Funken (earned), k = Kristalle (bought)
   const s = SKINS[id];
   if (modus === 'aus') return { f: s.funken, k: 0 };
-  if (modus === 'test') return { f: s.funken, k: s.kristalle };
-  return { f: s.stufe === 'selten' ? s.funken : 0, k: s.kristalle };
+  return { f: 0, k: s.kristalle }; // with payment on, skins cost Kristalle only
 }
-const laden = (modus) => ({ tag: tag(), konten: bereit, modus, angebot: angebot(), preise: Object.fromEntries(Object.keys(SKINS).map((k) => [k, preis(k, modus)])), kr_pro_euro: 100 / CENT_PRO_KR, kr_min: KR_MIN, kr_max: KR_MAX });
+const laden = (modus) => ({ tag: tag(), konten: bereit, modus, angebot: klein(angebot()), angebot2: angebot(), preise: Object.fromEntries(Object.keys(SKINS).map((k) => [k, preis(k, modus)])), kr_pro_euro: 100 / CENT_PRO_KR, kr_min: KR_MIN, kr_max: KR_MAX });
 
 // ---------- small helpers ----------
 class Nein extends Error { constructor(t, c = 400) { super(t); this.code = c; } }

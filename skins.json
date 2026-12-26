@@ -62,6 +62,48 @@
   "funken": 1400,
   "kristalle": 500
  },
+ "wald": {
+  "name": "Herbstlaub",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300
+ },
+ "wueste": {
+  "name": "Wüstenläufer",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300
+ },
+ "neon": {
+  "name": "Neonstadt",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500
+ },
+ "bluete": {
+  "name": "Kirschblüte",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500
+ },
+ "gewitter": {
+  "name": "Gewitterfront",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
+ "smaragd": {
+  "name": "Smaragdritter",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800
+ },
  "drache": {
   "name": "Drachenhaut",
   "art": "fig",
@@ -174,6 +216,55 @@
   "funken": 600,
   "kristalle": 200
  },
+ "w_holz": {
+  "name": "Edelholz",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100
+ },
+ "w_beton": {
+  "name": "Stadttarn",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100
+ },
+ "w_zucker": {
+  "name": "Bonbon",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100
+ },
+ "w_neon": {
+  "name": "Neonlicht",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200
+ },
+ "w_rubin": {
+  "name": "Rubinherz",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200
+ },
+ "w_blitz": {
+  "name": "Gewitter",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300
+ },
+ "w_smaragd": {
+  "name": "Smaragd",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300
+ },
  "w_drache": {
   "name": "Drachenschuppe",
   "art": "waf",
@@ -208,5 +299,145 @@
   "stufe": "legendär",
   "funken": 1200,
   "kristalle": 300
+ },
+ "h_pilz": {
+  "name": "Fliegenpilz",
+  "art": "hac",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 200
+ },
+ "h_anker": {
+  "name": "Ankerwurf",
+  "art": "hac",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 200
+ },
+ "h_lolli": {
+  "name": "Zuckerstange",
+  "art": "hac",
+  "stufe": "selten",
+  "funken": 500,
+  "kristalle": 200
+ },
+ "h_knochen": {
+  "name": "Knochenbrecher",
+  "art": "hac",
+  "stufe": "selten",
+  "funken": 500,
+  "kristalle": 200
+ },
+ "h_eis": {
+  "name": "Eisbrecher",
+  "art": "hac",
+  "stufe": "episch",
+  "funken": 800,
+  "kristalle": 400
+ },
+ "h_gold": {
+  "name": "Goldrausch",
+  "art": "hac",
+  "stufe": "episch",
+  "funken": 900,
+  "kristalle": 400
+ },
+ "h_saege": {
+  "name": "Kreissäge",
+  "art": "hac",
+  "stufe": "episch",
+  "funken": 900,
+  "kristalle": 400
+ },
+ "h_blitz": {
+  "name": "Donnerhammer",
+  "art": "hac",
+  "stufe": "episch",
+  "funken": 900,
+  "kristalle": 400
+ },
+ "h_glut": {
+  "name": "Glutaxt",
+  "art": "hac",
+  "stufe": "legendär",
+  "funken": 1300,
+  "kristalle": 600
+ },
+ "h_drache": {
+  "name": "Drachenklaue",
+  "art": "hac",
+  "stufe": "legendär",
+  "funken": 1300,
+  "kristalle": 600
+ },
+ "h_stern": {
+  "name": "Sternensplitter",
+  "art": "hac",
+  "stufe": "legendär",
+  "funken": 1300,
+  "kristalle": 600
+ },
+ "g_blatt": {
+  "name": "Riesenblatt",
+  "art": "gle",
+  "stufe": "selten",
+  "funken": 500,
+  "kristalle": 200
+ },
+ "g_rabe": {
+  "name": "Rabenflügel",
+  "art": "gle",
+  "stufe": "selten",
+  "funken": 600,
+  "kristalle": 200
+ },
+ "g_teppich": {
+  "name": "Fliegender Teppich",
+  "art": "gle",
+  "stufe": "selten",
+  "funken": 600,
+  "kristalle": 200
+ },
+ "g_flieger": {
+  "name": "Doppeldecker",
+  "art": "gle",
+  "stufe": "episch",
+  "funken": 900,
+  "kristalle": 400
+ },
+ "g_eis": {
+  "name": "Eisschwingen",
+  "art": "gle",
+  "stufe": "episch",
+  "funken": 900,
+  "kristalle": 400
+ },
+ "g_hai": {
+  "name": "Himmelshai",
+  "art": "gle",
+  "stufe": "episch",
+  "funken": 1000,
+  "kristalle": 400
+ },
+ "g_drache": {
+  "name": "Drachenschwingen",
+  "art": "gle",
+  "stufe": "legendär",
+  "funken": 1400,
+  "kristalle": 600
+ },
+ "g_stern": {
+  "name": "Sternensegel",
+  "art": "gle",
+  "stufe": "legendär",
+  "funken": 1400,
+  "kristalle": 600
+ },
+ "g_glut": {
+  "name": "Feuervogel",
+  "art": "gle",
+  "stufe": "legendär",
+  "funken": 1400,
+  "kristalle": 600
  }
 }
