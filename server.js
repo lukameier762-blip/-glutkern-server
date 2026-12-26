@@ -9,6 +9,9 @@ const PORT = Number(process.env.PORT) || 27470;
 const MAX_ROOM = 10, MAX_ROOMS = 200, MAX_PER_IP = 20, MAX_ALL = 800;
 const MAX_MSG = 64 * 1024, MAX_BYTES_S = 512 * 1024, MAX_MSGS_S = 400, MAX_BACKLOG = 2 * 1024 * 1024;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Pause: set WARTUNG to "an" and nobody gets into the game, "aus" opens it again
+const ZU = /^(1|an|ja|on|true)$/i.test(String(process.env.WARTUNG || '').trim());
+const ZU_TEXT = String(process.env.WARTUNG_TEXT || '').trim().slice(0, 200);
 const rooms = new Map(); // code -> { code, ver, mode, open, public, peers: Map(id -> ws) }
 const ips = new Map();
 
@@ -88,6 +91,10 @@ function relay(ws, b) { // first 4 bytes: receiver (0 = all, -x = all but x), re
 
 const adresse = (q) => String(q.headers['x-forwarded-for'] || q.socket.remoteAddress || '').split(',')[0].trim();
 const server = http.createServer(async (q, a) => {
+  if (q.url === '/status') {
+    a.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return a.end(JSON.stringify({ zu: ZU, text: ZU_TEXT }));
+  }
   if (await konto.http(q, a, adresse(q))) return;
   a.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
   let n = 0;
@@ -101,6 +108,7 @@ wss.on('connection', (ws, q) => {
   ips.set(ip, n);
   ws.on('close', () => { leave(ws); const k = ips.get(ip) - 1; if (k > 0) ips.set(ip, k); else ips.delete(ip); });
   ws.on('error', () => ws.terminate());
+  if (ZU) return ws.close(1013);
   if (n > MAX_PER_IP || wss.clients.size > MAX_ALL) return ws.close(1008);
   q.socket.setNoDelay(true);
   ws.alive = true; ws.room = null; ws.bytes = 0; ws.msgs = 0; ws.born = Date.now();
@@ -128,4 +136,4 @@ setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
 }, 20000);
 konto.start();
-server.listen(PORT, () => console.log('Glutkern-Server laeuft auf Port ' + PORT));
+server.listen(PORT, () => console.log('Glutkern-Server laeuft auf Port ' + PORT + (ZU ? ' · PAUSE: niemand kommt ins Spiel' : '')));
