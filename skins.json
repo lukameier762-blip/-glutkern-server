@@ -1211,5 +1211,21 @@
   "kristalle": 0,
   "ab": 7,
   "pfad": 45
+ },
+ "dev_meister": {
+  "name": "Werkmeister",
+  "art": "fig",
+  "stufe": "Team",
+  "funken": 0,
+  "kristalle": 0,
+  "ab": 7
+ },
+ "w_dev": {
+  "name": "Blaupause",
+  "art": "waf",
+  "stufe": "Team",
+  "funken": 0,
+  "kristalle": 0,
+  "ab": 7
  }
 }

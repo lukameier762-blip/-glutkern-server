@@ -53,7 +53,7 @@ module.exports = (K) => { // K: what konto.js lends us
   // ---------- friends ----------
   async function freunde(id) {
     const m = freundeVon.get(id); if (m && Date.now() - m.t < 300000) return m.L;
-    const L = (await q('select k.id,k.name,f.ok,(f.a=$1) as von_mir,k.zuletzt from freund f join konto k on k.id=case when f.a=$1 then f.b else f.a end where f.a=$1 or f.b=$1 order by k.klein', [id])).rows;
+    const L = (await q('select k.id,k.name,k.entwickler,f.ok,(f.a=$1) as von_mir,k.zuletzt from freund f join konto k on k.id=case when f.a=$1 then f.b else f.a end where f.a=$1 or f.b=$1 order by k.klein', [id])).rows;
     freundeVon.set(id, { t: Date.now(), L }); return L;
   }
   const vergiss = (...ids) => ids.forEach((i) => freundeVon.delete(i));
@@ -61,7 +61,7 @@ module.exports = (K) => { // K: what konto.js lends us
   async function liste(id) {
     const L = await freunde(id);
     return {
-      freunde: L.filter((f) => f.ok).map((f) => { const o = da(f.id); return { name: f.name, online: !!o, wo: o ? o.wo : '', zuletzt: o ? '' : wann(f.zuletzt) }; }),
+      freunde: L.filter((f) => f.ok).map((f) => { const o = da(f.id); return { name: f.name, dev: f.entwickler === true, online: !!o, wo: o ? o.wo : '', zuletzt: o ? '' : wann(f.zuletzt) }; }),
       anfragen: L.filter((f) => !f.ok && !f.von_mir).map((f) => f.name), gesendet: L.filter((f) => !f.ok && f.von_mir).map((f) => f.name),
     };
   }
@@ -145,7 +145,7 @@ module.exports = (K) => { // K: what konto.js lends us
     return { ...k, rolle: rolle(k), t };
   }
   const nurManager = (a) => { if (a.rolle !== 'manager') throw new Nein('Das darf nur ein Admin-Manager.', 403); };
-  const zeile = (k) => ({ name: k.name, rolle: rolle(k), funken: k.funken, kristalle: k.kristalle, seit: wann(k.am), zuletzt: wann(k.zuletzt), online: !!da(k.id), wo: (da(k.id) || {}).wo || '', sperre: sperre(k), arena: k.arena | 0, xp: k.xp | 0, runden: k.runden | 0, siege: k.siege | 0, kills: k.kills | 0, rang_aus: !!k.rang_aus });
+  const zeile = (k) => ({ name: k.name, rolle: rolle(k), dev: k.entwickler === true, funken: k.funken, kristalle: k.kristalle, seit: wann(k.am), zuletzt: wann(k.zuletzt), online: !!da(k.id), wo: (da(k.id) || {}).wo || '', sperre: sperre(k), arena: k.arena | 0, xp: k.xp | 0, runden: k.runden | 0, siege: k.siege | 0, kills: k.kills | 0, rang_aus: !!k.rang_aus });
   async function ziel(name) { const p = await person(name); return (await q('select * from konto where id=$1', [p.id])).rows[0]; }
   const A = {
     async ich(a) { return { name: a.name, rolle: a.rolle, skins: Object.fromEntries(Object.entries(SKINS).map(([k, s]) => [k, { name: s.name, art: s.art, stufe: s.stufe }])) }; },
@@ -173,6 +173,7 @@ module.exports = (K) => { // K: what konto.js lends us
     async schenken(a, d) {
       const text = klar(d.text, 140), skin = String(d.skin || ''), n = d.funken | 0, alle = d.alle === true;
       if (skin && !Object.hasOwn(SKINS, skin)) throw new Nein('Diesen Skin gibt es nicht.');
+      if (skin && SKINS[skin].stufe === 'Team') throw new Nein('Dieser Skin gehört zur Entwickler-Rolle. Man kann ihn nicht verschenken.');
       if (!skin && !(n >= 1 && n <= 50000)) throw new Nein('Such einen Skin aus oder gib 1 bis 50000 Funken ein.');
       const was = skin ? 'Geschenk: ' + SKINS[skin].name : `Geschenk: ${n} Funken`;
       if (alle) {

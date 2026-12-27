@@ -143,7 +143,7 @@ module.exports = (K) => {
       await tx(async (c) => {
         const r = (await c.query('update konto set mitbringen=false where id=$1 and mitbringen returning id', [k.id])).rows[0]; if (!r) return; n = 1;
         const f = Number.isInteger(d.funken) ? Math.min(20000, Math.max(0, d.funken)) : 0; await c.query('update konto set funken=greatest(funken,$2) where id=$1', [k.id, f]);
-        if (Array.isArray(d.besitz)) for (const s of [...new Set(d.besitz)].filter((x) => typeof x === 'string' && Object.hasOwn(SKINS, x))) await c.query("insert into besitz(konto,skin,art) values($1,$2,'mitgebracht') on conflict do nothing", [k.id, s]);
+        if (Array.isArray(d.besitz)) for (const s of [...new Set(d.besitz)].filter((x) => typeof x === 'string' && Object.hasOwn(SKINS, x) && SKINS[x].stufe !== 'Team')) await c.query("insert into besitz(konto,skin,art) values($1,$2,'mitgebracht') on conflict do nothing", [k.id, s]);
       });
       return { ...(await stand(k.id)), uebernommen: n === 1 };
     },

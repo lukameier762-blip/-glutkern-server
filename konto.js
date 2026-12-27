@@ -50,7 +50,7 @@ async function start() {
           stripe text, zahlung text, zurueck int not null default 0, am timestamptz not null default now(), bezahlt timestamptz);
         create index if not exists b_konto on bestellung(konto); create index if not exists b_zahlung on bestellung(zahlung);
         create table if not exists widerruf(id serial primary key, bestellung text not null, name text not null, mail text not null, ergebnis text not null, am timestamptz not null default now());`);
-      await q(G.SCHEMA); await q(T.SCHEMA); await q(R.SCHEMA); await G.schalterLaden();
+      await q(G.SCHEMA); await q(T.SCHEMA); await q(R.SCHEMA); await q(W.SCHEMA); await G.schalterLaden();
       bereit = true; console.log('Datenbank bereit'); return;
     } catch (e) { console.error('Datenbank nicht erreichbar:', e.message); await new Promise((r) => setTimeout(r, Math.min(60000, 3000 * (i + 1)))); }
   }
@@ -69,7 +69,7 @@ function mischen(L, seed) {
   return a;
 }
 function wahl(art, n, d, bis = 7) { // bis = newest version whose skins this game knows
-  const L = Object.keys(SKINS).filter((k) => SKINS[k].art === art && SKINS[k].stufe !== 'OG' && SKINS[k].stufe !== 'Pfad' && (SKINS[k].ab || 0) <= bis), out = [];
+  const L = Object.keys(SKINS).filter((k) => SKINS[k].art === art && SKINS[k].stufe !== 'OG' && SKINS[k].stufe !== 'Pfad' && SKINS[k].stufe !== 'Team' && (SKINS[k].ab || 0) <= bis), out = [];
   for (let i = d * n; out.length < n; i++) {
     const p = mischen(L, art + Math.floor(i / L.length)); let j = i % L.length;
     while (out.includes(p[j])) j = (j + 1) % L.length;
@@ -77,6 +77,7 @@ function wahl(art, n, d, bis = 7) { // bis = newest version whose skins this gam
   }
   return out;
 }
+const TEAM = Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'Team');
 const OG = Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'OG');
 const angebot = (d = tag(), bis = 7) => [OG[d % OG.length], ...wahl('fig', 8, d, bis), ...wahl('waf', 9, d, bis), ...wahl('hac', 3, d, bis), ...wahl('gle', 3, d, bis)];
 const angebotAlt = (d = tag()) => [...wahl('fig', 4, d, 0), ...wahl('waf', 6, d, 0), ...wahl('hac', 3, d, 0), ...wahl('gle', 3, d, 0)]; // games before 5.0 do not know the new skins
@@ -134,8 +135,8 @@ async function sitzung(id, art = '', tage = 60) {
   return t;
 }
 async function stand(id) {
-  const v = (await q('select * from konto where id=$1', [id])).rows[0], c = await G.creatorVon(v), k = { name: v.name, funken: v.funken, kristalle: v.kristalle, rolle: G.rolle(v), creator: c ? c.code : '', mail: v.mail_ok ? T.maske(v.mail) : '', mitbringen: v.mitbringen === true };
-  const b = (await q('select skin from besitz where konto=$1', [id])).rows.map((r) => r.skin);
+  const v = (await q('select * from konto where id=$1', [id])).rows[0], c = await G.creatorVon(v), k = { name: v.name, funken: v.funken, kristalle: v.kristalle, rolle: G.rolle(v), entwickler: W.darf(v), creator: c ? c.code : '', mail: v.mail_ok ? T.maske(v.mail) : '', mitbringen: v.mitbringen === true };
+  const b = (await q('select skin from besitz where konto=$1', [id])).rows.map((r) => r.skin); if (W.darf(v)) b.push(...TEAM); // comes with the role and goes with it
   const o = (await q("select id,kristalle,cent,stand,to_char(bezahlt,'DD.MM.YYYY') am from bestellung where konto=$1 and stand<>'neu' order by bezahlt desc limit 6", [id])).rows;
   return { ...k, besitz: b, bestellungen: o, laden: laden(modusFuer(k.name)) };
 }
@@ -155,7 +156,7 @@ const API = {
     const rettung = zeichen(16); let funken = FUNKEN_START, skins = [];
     if (MODUS !== 'live') { // what was earned without an account comes along, as long as no money is involved
       if (Number.isInteger(d.funken)) funken = Math.min(20000, Math.max(0, d.funken));
-      if (Array.isArray(d.besitz)) skins = [...new Set(d.besitz)].filter((x) => typeof x === 'string' && Object.hasOwn(SKINS, x));
+      if (Array.isArray(d.besitz)) skins = [...new Set(d.besitz)].filter((x) => typeof x === 'string' && Object.hasOwn(SKINS, x) && SKINS[x].stufe !== 'Team');
     }
     const pw = await geheim(d.pw), re = await geheim(rettung);
     const id = await tx(async (c) => {
@@ -234,9 +235,11 @@ const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS
 Object.assign(API, G.API);
 const R = require('./rang')({ q, tx, Nein, zuviel, wer, stand, SKINS, bereit: () => bereit });
 G.dazu(R.ADMIN);
+const W = require('./werkbank')({ q, tx, Nein, zuviel, wer, G, vergissKonto });
+G.dazu(W.panel);
 const T = require('./tor')({ q, tx, Nein, zuviel, hash, geheim, stimmt, wer, stand, sitzung, zeichen, nameOk, pwOk, SKINS, vergissKonto, FUNKEN_START, MODUS });
 if (T.AN) for (const w of ['neu', 'anmelden', 'vergessen']) API[w] = async () => { throw new Nein('Anmelden geht jetzt im Launcher Funkenwerk. Starte das Spiel von dort.'); }; // no way around the code
-Object.assign(API, T.API); Object.assign(API, R.API);
+Object.assign(API, T.API); Object.assign(API, R.API); Object.assign(API, W.API);
 async function grenze(konto, cent) {
   const s = Number((await q("select coalesce(sum(cent),0) s from bestellung where konto=$1 and stand='bezahlt' and bezahlt>now()-interval '30 days'", [konto])).rows[0].s);
   if (s + cent > MONAT_MAX_CENT) throw new Nein(`Mehr als ${MONAT_MAX_CENT / 100} € in 30 Tagen geht nicht. Das schützt vor zu hohen Ausgaben.`);
@@ -360,7 +363,7 @@ async function http(req, res, ip) { // true when the request was handled here
       const f = API[pfad.slice(5)];
       if (!Object.hasOwn(API, pfad.slice(5)) || !post) throw new Nein('Gibt es nicht.', 404);
       let d = {};
-      try { d = JSON.parse((await lesen(req, 6000)).toString() || '{}'); } catch (e) { if (e instanceof Nein) throw e; throw new Nein('Ungültig.'); }
+      try { d = JSON.parse((await lesen(req, pfad === '/api/werkbank_senden' ? 3200000 : 6000)).toString() || '{}'); } catch (e) { if (e instanceof Nein) throw e; throw new Nein('Ungültig.'); }
       return json(await f(req, d && typeof d === 'object' ? d : {}, ip)), true;
     }
     const form = post ? Object.fromEntries(new URLSearchParams((await lesen(req, 4000)).toString())) : {};
