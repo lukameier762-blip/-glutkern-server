@@ -148,7 +148,7 @@ module.exports = (K) => { // K: what konto.js lends us
   async function ziel(name) { const p = await person(name); return (await q('select * from konto where id=$1', [p.id])).rows[0]; }
   const A = {
     async ich(a) { return { name: a.name, rolle: a.rolle, skins: Object.fromEntries(Object.entries(SKINS).map(([k, s]) => [k, { name: s.name, art: s.art, stufe: s.stufe }])) }; },
-    async zustand() { const z = zustand(); return { ...z, bis: z.zu && z.bis ? wann(z.bis) : '', fest: K.festZu() }; },
+    async zustand() { const z = zustand(); return { ...z, bis: z.zu && z.bis ? wann(z.bis) : '', fest: K.festZu(), mail: K.mail() }; },
     async schalten(a, d) {
       nurManager(a); const zu = d.zu === true, min = [0, 30, 60, 180, 720].includes(d.minuten) ? d.minuten : 0;
       const n = { zu, text: zu ? klar(d.text, 180) : '', von: a.name, am: wann(new Date()), bis: zu && min ? Date.now() + min * 60000 : 0 };

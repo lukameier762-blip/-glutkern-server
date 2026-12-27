@@ -33,7 +33,7 @@ const [MODUS, GRUND] = pruefeModus();
 let pool = null, bereit = false, raeume = () => 0, rauswurf = () => {}, alleRaus = () => {}, festZu = false;
 const q = (t, p) => pool.query(t, p);
 async function start() {
-  console.log(`Konten: ${DB ? 'an' : 'aus (DATABASE_URL fehlt)'} · Bezahlen: ${MODUS} (${GRUND})`);
+  console.log(`Konten: ${DB ? 'an' : 'aus (DATABASE_URL fehlt)'} · Codes per E-Mail: ${T.GRUND} · Bezahlen: ${MODUS} (${GRUND})`);
   if (!DB) return;
   const { Pool } = require('pg');
   const lokal = /@(localhost|127\.0\.0\.1)[:/]/.test(DB);
@@ -50,7 +50,7 @@ async function start() {
           stripe text, zahlung text, zurueck int not null default 0, am timestamptz not null default now(), bezahlt timestamptz);
         create index if not exists b_konto on bestellung(konto); create index if not exists b_zahlung on bestellung(zahlung);
         create table if not exists widerruf(id serial primary key, bestellung text not null, name text not null, mail text not null, ergebnis text not null, am timestamptz not null default now());`);
-      await q(G.SCHEMA); await G.schalterLaden();
+      await q(G.SCHEMA); await q(T.SCHEMA); await G.schalterLaden();
       bereit = true; console.log('Datenbank bereit'); return;
     } catch (e) { console.error('Datenbank nicht erreichbar:', e.message); await new Promise((r) => setTimeout(r, Math.min(60000, 3000 * (i + 1)))); }
   }
@@ -127,14 +127,14 @@ async function wer(req, merk = false, gesperrtOk = false) {
   if (s) { const e = new Nein(`Du bist gebannt (${s.bis}). Grund: ${s.grund}`, 403); e.sperre = s; throw e; }
   return k;
 }
-async function sitzung(id) {
+async function sitzung(id, art = '', tage = 60) {
   const t = crypto.randomBytes(32).toString('hex');
-  await q("insert into sitzung values($1,$2,now()+interval '60 days')", [hash(t), id]);
-  await q('delete from sitzung where konto=$1 and token not in (select token from sitzung where konto=$1 order by bis desc limit 5)', [id]);
+  await q("insert into sitzung(token,konto,bis,art) values($1,$2,now()+$4*interval '1 day',$3)", [hash(t), id, art, tage]);
+  await q('delete from sitzung where konto=$1 and art=$2 and token not in (select token from sitzung where konto=$1 and art=$2 order by bis desc limit 5)', [id, art]);
   return t;
 }
 async function stand(id) {
-  const v = (await q('select * from konto where id=$1', [id])).rows[0], c = await G.creatorVon(v), k = { name: v.name, funken: v.funken, kristalle: v.kristalle, rolle: G.rolle(v), creator: c ? c.code : '' };
+  const v = (await q('select * from konto where id=$1', [id])).rows[0], c = await G.creatorVon(v), k = { name: v.name, funken: v.funken, kristalle: v.kristalle, rolle: G.rolle(v), creator: c ? c.code : '', mail: v.mail_ok ? T.maske(v.mail) : '', mitbringen: v.mitbringen === true };
   const b = (await q('select skin from besitz where konto=$1', [id])).rows.map((r) => r.skin);
   const o = (await q("select id,kristalle,cent,stand,to_char(bezahlt,'DD.MM.YYYY') am from bestellung where konto=$1 and stand<>'neu' order by bezahlt desc limit 6", [id])).rows;
   return { ...k, besitz: b, bestellungen: o, laden: laden(modusFuer(k.name)) };
@@ -230,8 +230,11 @@ const API = {
     return { url: `${BASE}/kasse/${id}` };
   },
 };
-const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS, wer, stand, vergissKonto, sicher: BASE.startsWith('https'), bereit: () => bereit, raeume: () => raeume(), alleRaus: () => alleRaus(), festZu: () => festZu, rauswurf: (...x) => rauswurf(...x) });
+const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS, wer, stand, vergissKonto, sicher: BASE.startsWith('https'), bereit: () => bereit, raeume: () => raeume(), mail: () => T.lage(), alleRaus: () => alleRaus(), festZu: () => festZu, rauswurf: (...x) => rauswurf(...x) });
 Object.assign(API, G.API);
+const T = require('./tor')({ q, tx, Nein, zuviel, hash, geheim, stimmt, wer, stand, sitzung, zeichen, nameOk, pwOk, SKINS, vergissKonto, FUNKEN_START, MODUS });
+if (T.AN) for (const w of ['neu', 'anmelden', 'vergessen']) API[w] = async () => { throw new Nein('Anmelden geht jetzt im Launcher Funkenwerk. Starte das Spiel von dort.'); }; // no way around the code
+Object.assign(API, T.API);
 async function grenze(konto, cent) {
   const s = Number((await q("select coalesce(sum(cent),0) s from bestellung where konto=$1 and stand='bezahlt' and bezahlt>now()-interval '30 days'", [konto])).rows[0].s);
   if (s + cent > MONAT_MAX_CENT) throw new Nein(`Mehr als ${MONAT_MAX_CENT / 100} € in 30 Tagen geht nicht. Das schützt vor zu hohen Ausgaben.`);
@@ -329,7 +332,7 @@ async function widerrufen(f, ip) {
   return seite('Widerruf eingegangen', `<h1>Dein Widerruf ist eingegangen</h1><div class="k">Bestellung ${esc(nr)}<br>Konto ${esc(name)}<br>Eingang: ${esc(zeit)}<br>Vorgang W${r.w}</div><p>${r.e === 'erstattung' ? `Du bekommst <b>${euro(r.g * CENT_PRO_KR)}</b> zurück, auf demselben Weg, wie du bezahlt hast.` : 'Wir prüfen ihn und melden uns per E-Mail.'}</p><p>Speichere diese Seite als Beleg.</p>`);
 }
 const IMPRESSUM_SEITE = seite('Impressum', `<h1>Impressum</h1><p>${IMPRESSUM ? esc(IMPRESSUM).replace(/\\n|\n/g, '<br>') + (MAIL ? '<br>E-Mail: ' + esc(MAIL) : '') : 'Hier wird noch nichts verkauft. Vor dem Start kommt hier die Anschrift des Anbieters hin.'}</p>`);
-const DATENSCHUTZ_SEITE = seite('Datenschutz', `<h1>Datenschutz</h1><p>Für dein Konto speichern wir: deinen Spielnamen, dein Passwort und deinen Rettungscode (nur verschlüsselt als Prüfwert), deine Funken, Kristalle, Skins, Käufe und Freunde. Damit wir Betrüger aussperren können, merken wir uns einen Prüfwert deines PCs. Daraus kann man nicht lesen, wer du bist. Eine E-Mail-Adresse brauchen wir nur bei einem Widerruf.</p><p>Beim Spielen leitet der Server die Spieldaten weiter und speichert sie nicht. Die IP-Adresse nutzen wir kurz, um Missbrauch zu bremsen.</p><p>Dein Konto löschst du im Spiel unter „Konto“. Kaufbelege müssen nach dem Gesetz länger aufbewahrt werden, dann ohne deinen Namen.</p><p>Der Server läuft bei Render, die Datenbank bei Neon, bezahlt wird über Stripe.</p>${MAIL ? `<p>Fragen: ${esc(MAIL)}</p>` : ''}`);
+const DATENSCHUTZ_SEITE = seite('Datenschutz', `<h1>Datenschutz</h1><p>Für dein Konto speichern wir: deinen Spielnamen, dein Passwort und deinen Rettungscode (nur verschlüsselt als Prüfwert), deine Funken, Kristalle, Skins, Käufe und Freunde. Damit wir Betrüger aussperren können, merken wir uns einen Prüfwert deines PCs. Daraus kann man nicht lesen, wer du bist. Wenn die Anmeldung mit Code an ist, speichern wir auch deine E-Mail-Adresse. Wir nutzen sie nur für die Anmeldung, für ein neues Passwort und für wichtige Nachrichten zu deinem Konto. Andere Spieler sehen sie nicht. Verschickt werden die E-Mails über Google (Gmail).</p><p>Beim Spielen leitet der Server die Spieldaten weiter und speichert sie nicht. Die IP-Adresse nutzen wir kurz, um Missbrauch zu bremsen.</p><p>Dein Konto löschst du im Spiel unter „Konto“. Dann ist auch deine E-Mail-Adresse weg. Kaufbelege müssen nach dem Gesetz länger aufbewahrt werden, dann ohne deinen Namen.</p><p>Der Server läuft bei Render, die Datenbank bei Neon, bezahlt wird über Stripe.</p>${MAIL ? `<p>Fragen: ${esc(MAIL)}</p>` : ''}`);
 
 // ---------- http ----------
 const lesen = (req, max) => new Promise((ok, nein) => { let n = 0; const t = []; req.on('data', (d) => { n += d.length; if (n > max) { nein(new Nein('Zu groß.', 413)); req.destroy(); } else t.push(d); }); req.on('end', () => ok(Buffer.concat(t))); req.on('error', nein); });
