@@ -1,0 +1,109 @@
+GLUTKERN-SERVER 5.1
+===================
+
+Der Server macht jetzt drei Dinge:
+  1. Er bringt Spieler zusammen (wie vorher).
+  2. Er verwaltet Konten: Funken, Kristalle und Skins liegen in einer Datenbank.
+  3. Er kann Kristalle für echtes Geld verkaufen. Das ist AUS, bis alles aus Teil B erledigt ist.
+
+
+TEIL A: KONTEN EINSCHALTEN (kostenlos, ohne Kreditkarte)
+--------------------------------------------------------
+1. Geh auf https://neon.com und melde dich an (geht mit GitHub).
+2. Mach ein neues Projekt. Name: glutkern. Region: Frankfurt.
+3. Klick auf "Connect" und kopiere die lange Zeile, die mit postgresql:// anfängt.
+   Das ist ein GEHEIMNIS. Nicht in den Chat, nicht auf GitHub, niemandem schicken.
+4. Geh auf https://dashboard.render.com, öffne deinen Server und klick links auf "Environment".
+5. Neue Variable: Name DATABASE_URL, Wert = die lange Zeile. Speichern.
+6. Geh auf GitHub in dein Repository. "Add file", dann "Upload files".
+   Zieh diese acht Dateien hinein: server.js, konto.js, gemein.js, tor.js, rang.js, panel.html, skins.json, package.json
+   Dann "Commit changes". Render startet den Server danach von allein neu.
+7. Warte ein paar Minuten. Im Launcher kannst du jetzt ein Konto machen.
+   In Render steht unter "Logs": Konten: an · Bezahlen: aus
+
+
+ADMIN-PANEL EINSCHALTEN
+-----------------------
+1. Mach im Launcher zuerst dein eigenes Konto, falls du noch keins hast.
+   Nimm ein gutes Passwort. Wer es kennt, kommt in dein Admin-Panel.
+2. Bei Render unter "Environment" eine neue Variable:
+     Name:  CHEF
+     Wert:  dein Kontoname aus dem Spiel, genau so geschrieben
+   Speichern. Der Server startet neu.
+3. Öffne https://glutkern-server.onrender.com/admin und melde dich mit Name und Passwort an.
+   Oder im Spiel: Konto, dann "Admin-Panel öffnen".
+
+Wer darf was:
+  Admin          bannen, entbannen, verschenken, Nachrichten schreiben, Creator-Codes erstellen
+  Admin-Manager  das alles, dazu Leute ins Team holen, an alle Spieler verschenken
+                 und das Spiel offline stellen
+Das Panel schreibt jede Aktion ins Protokoll.
+
+
+CODES PER E-MAIL
+----------------
+Seit 5.1 melden sich alle im Launcher an. Damit sie dabei einen Code per E-Mail bekommen,
+richtest du einmal dein Gmail ein. Jeder Schritt steht in MAIL-SKRIPT.txt.
+
+
+SPIEL OFFLINE UND WIEDER ONLINE STELLEN
+---------------------------------------
+Im Admin-Panel links auf "Server". Text eintippen, Dauer aussuchen, "Server offline stellen".
+  - Alle Online-Partien enden sofort. Wer gerade spielt, sieht nach spätestens einer Minute deinen Text.
+  - Nur das Team kommt noch rein, damit ihr testen könnt.
+  - "Wieder online stellen" macht das Spiel für alle auf.
+Bei Render brauchst du dafür nichts mehr zu ändern. Steht dort noch WARTUNG auf "an",
+dann stell es auf "aus". Das ist nur noch die Notbremse und gilt vor dem Schalter.
+
+
+TEIL B: ECHTES GELD (nur mit einem Erwachsenen)
+-----------------------------------------------
+Das muss vorher erledigt sein:
+  - Gewerbe angemeldet. Unter 18 geht das nur mit den Eltern und dem Familiengericht.
+  - Steuer geklärt (Finanzamt oder Steuerberater).
+  - Bezahlkonto bei https://stripe.com, bestätigt von einem Erwachsenen.
+  - Impressum mit echtem Namen, Adresse und E-Mail.
+  - Die Texte für Kasse, Widerruf und Datenschutz von Fachleuten geprüft, zum Beispiel über die IHK.
+    Die Texte im Server sind ein Entwurf und keine Rechtsberatung.
+
+Zuerst nur testen (es fließt kein Geld). Diese Variablen kommen bei Render unter "Environment" dazu:
+  STRIPE_KEY       Test-Schlüssel, fängt mit sk_test_ an
+  STRIPE_WEBHOOK   Schlüssel vom Webhook, fängt mit whsec_ an
+  TESTER           dein Kontoname im Spiel. Nur dieses Konto sieht dann Kristalle.
+
+Den Webhook machst du bei Stripe unter "Webhooks":
+  Adresse:    https://glutkern-server.onrender.com/stripe
+  Ereignisse: checkout.session.completed
+              checkout.session.async_payment_succeeded
+              charge.refunded
+              charge.dispute.created
+
+Echtes Geld geht erst an, wenn ALLES hiervon eingetragen ist:
+  STRIPE_KEY       echter Schlüssel, fängt mit sk_live_ an
+  STRIPE_WEBHOOK   Schlüssel vom Webhook aus dem echten Betrieb
+  GEWERBE_OK       ja
+  IMPRESSUM        Name und Adresse. Neue Zeile mit \n
+  KONTAKT_MAIL     deine E-Mail für Kunden
+Fehlt etwas, bleibt das Bezahlen aus. Der Grund steht in den Logs.
+
+
+WIE DAS BEZAHLEN GEREGELT IST
+-----------------------------
+  - 100 Kristalle kosten immer 1 Euro. Man kann genau so viele kaufen, wie fehlen.
+  - Waffen-Skins kosten 1, 2 oder 3 Euro, Figuren-Skins 3, 5, 8 oder 10 Euro.
+  - Höchstens 50 Euro pro Kauf und 100 Euro in 30 Tagen.
+  - Sobald das Bezahlen an ist, gibt es Skins nur noch für Kristalle, nicht mehr für Funken.
+    Skins, die jemand vorher schon hatte, behält er.
+  - Wer widerruft, bekommt nicht ausgegebene Kristalle von allein als Geld zurück.
+  - Karten-Daten sieht nur Stripe, nie das Spiel und nie dein Server.
+
+Das musst du selbst machen, wenn echtes Geld an ist:
+  - Die Bestätigung für jeden Widerruf per E-Mail schicken. Der Server verschickt keine E-Mails.
+    Alle Widerrufe stehen bei Neon in der Tabelle "widerruf". Steht dort "hand" oder "geld offen",
+    musst du den Fall selbst prüfen und das Geld bei Stripe zurückgeben.
+
+
+GRENZEN VOM KOSTENLOSEN SERVER
+------------------------------
+  - Er schläft nach 15 Minuten ohne Spieler ein. Das Aufwachen dauert etwa eine Minute.
+  - Schalte bei Render nichts ein, das Geld kostet.

@@ -13,6 +13,7 @@ const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // set WARTUNG to "an" and nobody gets into the game, "aus" opens it again
 const ZU = /^(1|an|ja|on|true)$/i.test(String(process.env.WARTUNG || '').trim());
 const ZU_TEXT = String(process.env.WARTUNG_TEXT || '').trim().slice(0, 200);
+const platz = (mode) => (mode === 'duell' ? 2 : MAX_ROOM); // a duel is over with two
 const rooms = new Map(); // code -> { code, ver, mode, open, public, peers: Map(id -> ws) }
 const ips = new Map();
 
@@ -58,14 +59,14 @@ function control(ws, m) {
   if (m.t === 'suche' && !ws.room) {
     let best = null;
     for (const r of rooms.values())
-      if (r.open && r.public && r.ver === ver && r.mode === mode && r.peers.size < MAX_ROOM && (!best || r.peers.size > best.peers.size)) best = r;
+      if (r.open && r.public && r.ver === ver && r.mode === mode && r.peers.size < platz(mode) && (!best || r.peers.size > best.peers.size)) best = r;
     if (best) join(ws, best); else create(ws, ver, mode, true);
   } else if (m.t === 'privat' && !ws.room) create(ws, ver, mode, false);
   else if (m.t === 'code' && !ws.room) {
     const r = rooms.get(text(m.code, 6).toUpperCase());
     if (!r || !r.open) say(ws, { t: 'nein', grund: 'code' });
     else if (r.ver !== ver) say(ws, { t: 'nein', grund: 'version' });
-    else if (r.peers.size >= MAX_ROOM) say(ws, { t: 'nein', grund: 'voll' });
+    else if (r.peers.size >= (r.public ? platz(r.mode) : MAX_ROOM)) say(ws, { t: 'nein', grund: 'voll' });
     else join(ws, r);
   } else if (ws.room && ws.id === 1) {
     if (m.t === 'oeffnen') { ws.room.public = true; ws.room.mode = mode; }
@@ -96,7 +97,7 @@ const server = http.createServer(async (q, a) => {
     const nachrichten = await konto.neuigkeiten();
     const z = konto.zustand();
     a.writeHead(z || ZU ? 200 : 503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); // 503: the game keeps what it knew last
-    return a.end(JSON.stringify({ zu: ZU || !!(z && z.zu), text: ZU ? ZU_TEXT : z && z.zu ? z.text : '', nachrichten }));
+    return a.end(JSON.stringify({ zu: ZU || !!(z && z.zu), text: ZU ? ZU_TEXT : z && z.zu ? z.text : '', nachrichten, spieler: konto.anzahl() }));
   }
   if (await konto.http(q, a, adresse(q))) return;
   a.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });

@@ -98,6 +98,7 @@ module.exports = (K) => { // K: what konto.js lends us
       });
       vergiss(k.id, p.id); return liste(k.id);
     },
+    async freundesliste(req) { return liste((await wer(req)).id); }, // for the launcher
     async freund_ja(req, d) { const k = await wer(req), p = await person(d.name); await q('update freund set ok=true where a=$1 and b=$2', [p.id, k.id]); vergiss(k.id, p.id); return liste(k.id); },
     async freund_weg(req, d) { const k = await wer(req), p = await person(d.name); await q('delete from freund where (a=$1 and b=$2) or (a=$2 and b=$1)', [k.id, p.id]); vergiss(k.id, p.id); return liste(k.id); },
     async einladen(req, d) {
@@ -144,7 +145,7 @@ module.exports = (K) => { // K: what konto.js lends us
     return { ...k, rolle: rolle(k), t };
   }
   const nurManager = (a) => { if (a.rolle !== 'manager') throw new Nein('Das darf nur ein Admin-Manager.', 403); };
-  const zeile = (k) => ({ name: k.name, rolle: rolle(k), funken: k.funken, kristalle: k.kristalle, seit: wann(k.am), zuletzt: wann(k.zuletzt), online: !!da(k.id), wo: (da(k.id) || {}).wo || '', sperre: sperre(k) });
+  const zeile = (k) => ({ name: k.name, rolle: rolle(k), funken: k.funken, kristalle: k.kristalle, seit: wann(k.am), zuletzt: wann(k.zuletzt), online: !!da(k.id), wo: (da(k.id) || {}).wo || '', sperre: sperre(k), arena: k.arena | 0, xp: k.xp | 0, runden: k.runden | 0, siege: k.siege | 0, kills: k.kills | 0, rang_aus: !!k.rang_aus });
   async function ziel(name) { const p = await person(name); return (await q('select * from konto where id=$1', [p.id])).rows[0]; }
   const A = {
     async ich(a) { return { name: a.name, rolle: a.rolle, skins: Object.fromEntries(Object.entries(SKINS).map(([k, s]) => [k, { name: s.name, art: s.art, stufe: s.stufe }])) }; },
@@ -156,7 +157,7 @@ module.exports = (K) => { // K: what konto.js lends us
       await merke(a, zu ? 'Server offline gestellt' + (n.text ? ': ' + n.text : '') : 'Server online gestellt'); return { gut: zu ? 'Das Spiel ist jetzt offline.' : 'Das Spiel ist wieder online.' };
     },
     async uebersicht() {
-      const z = (await q("select (select count(*) from konto)::int konten,(select count(*) from konto where am>now()-interval '7 days')::int neu,(select count(*) from konto where sperre_bis>now())::int gesperrt,(select count(*) from geschenk)::int geschenke,(select count(*) from creator where aktiv)::int codes")).rows[0];
+      const z = (await q("select (select count(*) from konto)::int konten,(select count(*) from konto where am>now()-interval '7 days')::int neu,(select count(*) from konto where sperre_bis>now())::int gesperrt,(select count(*) from runde where am>now()-interval '24 hours')::int spiele,(select count(*) from geschenk)::int geschenke,(select count(*) from creator where aktiv)::int codes")).rows[0];
       const tage = (await q("select to_char(d,'DD.MM.') tag,(select count(*) from konto where (am at time zone 'Europe/Berlin')::date=d::date)::int n from generate_series((now() at time zone 'Europe/Berlin')::date-13,(now() at time zone 'Europe/Berlin')::date,'1 day') d")).rows;
       const on = [...online.values()].filter((o) => Date.now() - o.t < 70000); return { ...z, online: on.length, spieler: on.slice(0, 60).map((o) => ({ name: o.name, wo: o.wo })), raeume: K.raeume(), tage };
     },
@@ -251,5 +252,5 @@ module.exports = (K) => { // K: what konto.js lends us
       const o = await A[weg](await admin(req), d); return json(o, 200, o.raus ? { 'Set-Cookie': 'gk_admin=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Strict' } : {}), true;
     } catch (e) { if (!(e instanceof Nein)) console.error('Admin:', e.message); json({ fehler: e instanceof Nein ? e.message : 'Da ist etwas schiefgegangen.' }, e instanceof Nein ? e.code : 500); return true; }
   }
-  return { SCHEMA, API, http, rolle, sperre, geraetSperre: geraetMerk, creatorVon, gekauft, neuigkeiten, online, schalterLaden, zustand };
+  return { SCHEMA, API, http, rolle, sperre, geraetSperre: geraetMerk, creatorVon, gekauft, neuigkeiten, online, schalterLaden, zustand, anzahl: () => [...online.values()].filter((o) => Date.now() - o.t < 70000).length, dazu: (f) => Object.assign(A, f(merke, nurManager, ziel)) };
 };
