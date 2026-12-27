@@ -30,7 +30,7 @@ function pruefeModus() {
 }
 const [MODUS, GRUND] = pruefeModus();
 
-let pool = null, bereit = false, raeume = () => 0, rauswurf = () => {};
+let pool = null, bereit = false, raeume = () => 0, rauswurf = () => {}, alleRaus = () => {}, festZu = false;
 const q = (t, p) => pool.query(t, p);
 async function start() {
   console.log(`Konten: ${DB ? 'an' : 'aus (DATABASE_URL fehlt)'} · Bezahlen: ${MODUS} (${GRUND})`);
@@ -50,7 +50,7 @@ async function start() {
           stripe text, zahlung text, zurueck int not null default 0, am timestamptz not null default now(), bezahlt timestamptz);
         create index if not exists b_konto on bestellung(konto); create index if not exists b_zahlung on bestellung(zahlung);
         create table if not exists widerruf(id serial primary key, bestellung text not null, name text not null, mail text not null, ergebnis text not null, am timestamptz not null default now());`);
-      await q(G.SCHEMA);
+      await q(G.SCHEMA); await G.schalterLaden();
       bereit = true; console.log('Datenbank bereit'); return;
     } catch (e) { console.error('Datenbank nicht erreichbar:', e.message); await new Promise((r) => setTimeout(r, Math.min(60000, 3000 * (i + 1)))); }
   }
@@ -68,8 +68,8 @@ function mischen(L, seed) {
   for (let k = a.length - 1; k > 0; k--) { const h = crypto.createHash('sha256').update(seed + ':' + k).digest().readUInt32BE(0) % (k + 1); [a[k], a[h]] = [a[h], a[k]]; }
   return a;
 }
-function wahl(art, n, d) {
-  const L = Object.keys(SKINS).filter((k) => SKINS[k].art === art), out = [];
+function wahl(art, n, d, alt = false) {
+  const L = Object.keys(SKINS).filter((k) => SKINS[k].art === art && SKINS[k].stufe !== 'OG' && !(alt && SKINS[k].neu)), out = [];
   for (let i = d * n; out.length < n; i++) {
     const p = mischen(L, art + Math.floor(i / L.length)); let j = i % L.length;
     while (out.includes(p[j])) j = (j + 1) % L.length;
@@ -77,7 +77,9 @@ function wahl(art, n, d) {
   }
   return out;
 }
-const angebot = (d = tag()) => [...wahl('fig', 4, d), ...wahl('waf', 6, d), ...wahl('hac', 3, d), ...wahl('gle', 3, d)];
+const OG = Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'OG');
+const angebot = (d = tag()) => [OG[d % OG.length], ...wahl('fig', 8, d), ...wahl('waf', 9, d), ...wahl('hac', 3, d), ...wahl('gle', 3, d)];
+const angebotAlt = (d = tag()) => [...wahl('fig', 4, d, true), ...wahl('waf', 6, d, true), ...wahl('hac', 3, d, true), ...wahl('gle', 3, d, true)]; // games before 5.0 do not know the new skins
 const klein = (L) => [...L.filter((k) => SKINS[k].art === 'fig').slice(0, 2), ...L.filter((k) => SKINS[k].art === 'waf').slice(0, 4)]; // what games before 3.2 can show
 const modusFuer = (name) => (MODUS === 'test' ? (TESTER.includes(name.toLowerCase()) ? 'test' : 'aus') : MODUS);
 function preis(id, modus) { // f = Funken (earned), k = Kristalle (bought)
@@ -85,7 +87,7 @@ function preis(id, modus) { // f = Funken (earned), k = Kristalle (bought)
   if (modus === 'aus') return { f: s.funken, k: 0 };
   return { f: 0, k: s.kristalle }; // with payment on, skins cost Kristalle only
 }
-const laden = (modus) => ({ tag: tag(), konten: bereit, modus, angebot: klein(angebot()), angebot2: angebot(), preise: Object.fromEntries(Object.keys(SKINS).map((k) => [k, preis(k, modus)])), kr_pro_euro: 100 / CENT_PRO_KR, kr_min: KR_MIN, kr_max: KR_MAX });
+const laden = (modus) => ({ tag: tag(), konten: bereit, modus, angebot: klein(angebotAlt()), angebot2: angebotAlt(), angebot3: angebot(), preise: Object.fromEntries(Object.keys(SKINS).map((k) => [k, preis(k, modus)])), kr_pro_euro: 100 / CENT_PRO_KR, kr_min: KR_MIN, kr_max: KR_MAX });
 
 // ---------- small helpers ----------
 class Nein extends Error { constructor(t, c = 400) { super(t); this.code = c; } }
@@ -203,7 +205,7 @@ const API = {
   },
   async kaufen(req, d) {
     const k = await wer(req), id = String(d.skin || ''), mit = d.mit === 'k' ? 'kristalle' : 'funken';
-    if (!Object.hasOwn(SKINS, id) || !angebot().includes(id)) throw new Nein('Das gibt es heute nicht im Laden.');
+    if (!Object.hasOwn(SKINS, id) || !(angebot().includes(id) || angebotAlt().includes(id))) throw new Nein('Das gibt es heute nicht im Laden.');
     const p = preis(id, modusFuer(k.name))[mit === 'kristalle' ? 'k' : 'f'];
     if (!p) throw new Nein('Dafür kann man das nicht kaufen.');
     if (d.preis !== p) throw new Nein('Der Preis hat sich geändert. Schau nochmal nach.', 409); // buyers pay exactly what they saw
@@ -228,7 +230,7 @@ const API = {
     return { url: `${BASE}/kasse/${id}` };
   },
 };
-const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS, wer, stand, vergissKonto, sicher: BASE.startsWith('https'), bereit: () => bereit, raeume: () => raeume(), rauswurf: (...x) => rauswurf(...x) });
+const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS, wer, stand, vergissKonto, sicher: BASE.startsWith('https'), bereit: () => bereit, raeume: () => raeume(), alleRaus: () => alleRaus(), festZu: () => festZu, rauswurf: (...x) => rauswurf(...x) });
 Object.assign(API, G.API);
 async function grenze(konto, cent) {
   const s = Number((await q("select coalesce(sum(cent),0) s from bestellung where konto=$1 and stand='bezahlt' and bezahlt>now()-interval '30 days'", [konto])).rows[0].s);
@@ -377,9 +379,10 @@ async function einlass(token, geraet) {
     const g = /^[0-9a-f]{64}$/.test(String(geraet || '')) ? geraet : ''; let k = null;
     if (/^[0-9a-f]{64}$/.test(String(token || ''))) k = (await q('select k.* from sitzung s join konto k on k.id=s.konto where s.token=$1 and s.bis>now()', [hash(token)])).rows[0];
     const s = (k && G.sperre(k)) || (g && !(k && G.rolle(k)) ? await G.geraetSperre(g) : null);
-    return { besitz: await besitzVon(token), konto: k ? k.id : 0, geraet: g, sperre: s };
+    return { besitz: await besitzVon(token), konto: k ? k.id : 0, geraet: g, sperre: s, team: !!(k && G.rolle(k)) };
   } catch { return { besitz: MODUS === 'live' ? [] : null }; }
 }
-const verbinde = (r, w) => { raeume = r; rauswurf = w; };
+const verbinde = (r, w, alle, fest) => { raeume = r; rauswurf = w; alleRaus = alle; festZu = fest; };
+const zustand = () => (DB && !bereit ? null : G.zustand()); // null = not known yet
 const neuigkeiten = async () => { try { return bereit ? await G.neuigkeiten() : []; } catch { return []; } };
-module.exports = { start, http, besitzVon, einlass, verbinde, neuigkeiten, MODUS };
+module.exports = { start, http, besitzVon, einlass, verbinde, neuigkeiten, zustand, MODUS };

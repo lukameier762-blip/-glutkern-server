@@ -439,5 +439,477 @@
   "stufe": "legendär",
   "funken": 1400,
   "kristalle": 600
+ },
+ "holzer": {
+  "name": "Holzfäller",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "koch": {
+  "name": "Küchenchef",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "punkt": {
+  "name": "Konfetti",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "pirat": {
+  "name": "Freibeuter",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 900,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "nordmann": {
+  "name": "Nordmann",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 900,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "matrose": {
+  "name": "Leichtmatrose",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "zebra": {
+  "name": "Zebrastreifen",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "pixel": {
+  "name": "Pixeltarn",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "strasse": {
+  "name": "Straßenkatze",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 900,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "blumen": {
+  "name": "Blumenkind",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 900,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "maurer": {
+  "name": "Maurermeister",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 800,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "luftikus": {
+  "name": "Luftikus",
+  "art": "fig",
+  "stufe": "selten",
+  "funken": 900,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "punk": {
+  "name": "Krachmacher",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "hase": {
+  "name": "Hasenfuß",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "magier": {
+  "name": "Sternenmagier",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1500,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "zirkus": {
+  "name": "Zirkusdirektor",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "platine": {
+  "name": "Leiterbahn",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "mars": {
+  "name": "Marsbewohner",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "graffiti": {
+  "name": "Farbklecks",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "abendrot": {
+  "name": "Abendrot",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1300,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "aschritter": {
+  "name": "Ascheritter",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1500,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "falter": {
+  "name": "Sommerfalter",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "blitzheld": {
+  "name": "Blitzheld",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1400,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "klinge": {
+  "name": "Schattenklinge",
+  "art": "fig",
+  "stufe": "episch",
+  "funken": 1500,
+  "kristalle": 500,
+  "neu": 5
+ },
+ "kuerbis": {
+  "name": "Kürbiskönig",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800,
+  "neu": 5
+ },
+ "brand": {
+  "name": "Lichterloh",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800,
+  "neu": 5
+ },
+ "engel": {
+  "name": "Morgenengel",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800,
+  "neu": 5
+ },
+ "galaxie": {
+  "name": "Milchstraße",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800,
+  "neu": 5
+ },
+ "eisritter": {
+  "name": "Gletscherritter",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800,
+  "neu": 5
+ },
+ "nachtfalter": {
+  "name": "Mondfalter",
+  "art": "fig",
+  "stufe": "legendär",
+  "funken": 2000,
+  "kristalle": 800,
+  "neu": 5
+ },
+ "og_eimer": {
+  "name": "Eimerkopf",
+  "art": "fig",
+  "stufe": "OG",
+  "funken": 2500,
+  "kristalle": 1000,
+  "neu": 5
+ },
+ "og_maske": {
+  "name": "Urgeist",
+  "art": "fig",
+  "stufe": "OG",
+  "funken": 2500,
+  "kristalle": 1000,
+  "neu": 5
+ },
+ "og_kohle": {
+  "name": "Der erste Köhler",
+  "art": "fig",
+  "stufe": "OG",
+  "funken": 2500,
+  "kristalle": 1000,
+  "neu": 5
+ },
+ "w_karo": {
+  "name": "Karohemd",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_pixel": {
+  "name": "Pixeltarn",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_pixelwald": {
+  "name": "Pixelwald",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_zebra": {
+  "name": "Zebra",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_leo": {
+  "name": "Leopard",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_ziegel": {
+  "name": "Ziegelwand",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_schach": {
+  "name": "Schachbrett",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_punkte": {
+  "name": "Konfetti",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_matrose": {
+  "name": "Seemann",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 300,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_zack": {
+  "name": "Zickzack",
+  "art": "waf",
+  "stufe": "selten",
+  "funken": 400,
+  "kristalle": 100,
+  "neu": 5
+ },
+ "w_graffiti": {
+  "name": "Farbklecks",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_platine": {
+  "name": "Leiterbahn",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_abend": {
+  "name": "Abendrot",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_pfau": {
+  "name": "Pfauenauge",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_kobalt": {
+  "name": "Kobaltader",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_koralle": {
+  "name": "Korallenriff",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_jade": {
+  "name": "Jadeschliff",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_bronze": {
+  "name": "Alte Bronze",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_kupfer": {
+  "name": "Kupferglanz",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 600,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_damast": {
+  "name": "Damaszener",
+  "art": "waf",
+  "stufe": "episch",
+  "funken": 700,
+  "kristalle": 200,
+  "neu": 5
+ },
+ "w_flamme": {
+  "name": "Flammenzug",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "w_eisfeuer": {
+  "name": "Eisfeuer",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "w_galaxie": {
+  "name": "Milchstraße",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "w_kuerbis": {
+  "name": "Kürbisglut",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1000,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "w_engel": {
+  "name": "Morgengold",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1100,
+  "kristalle": 300,
+  "neu": 5
+ },
+ "w_regen": {
+  "name": "Regenbogen",
+  "art": "waf",
+  "stufe": "legendär",
+  "funken": 1100,
+  "kristalle": 300,
+  "neu": 5
  }
 }

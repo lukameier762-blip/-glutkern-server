@@ -13,6 +13,7 @@ module.exports = (K) => { // K: what konto.js lends us
   const freundeVon = new Map(); // account id -> { t, L } short memory, so a heartbeat costs no query
   const einladung = new Map(); // account id -> [{ von, code, t }]
   let news = { t: 0, L: [] };
+  let schalter = { zu: false, text: '', von: '', am: '', bis: 0 }; // the game is closed for everybody but the team
   const rolle = (k) => (CHEF.includes(k.klein) ? 'manager' : k.rolle || '');
   const wann = (d) => (d ? new Date(d).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const klar = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
@@ -32,6 +33,7 @@ module.exports = (K) => { // K: what konto.js lends us
     create table if not exists creator_kauf(id serial primary key, code text not null references creator(klein) on delete cascade, funken int not null default 0, kristalle int not null default 0, am timestamptz not null default now());
     create table if not exists freund(a int not null references konto(id) on delete cascade, b int not null references konto(id) on delete cascade, ok boolean not null default false, am timestamptz not null default now(), primary key(a,b));
     create index if not exists f_b on freund(b);
+    create table if not exists schalter(name text primary key, wert text not null);
     create table if not exists protokoll(id serial primary key, admin text not null, was text not null, ziel text not null default '', am timestamptz not null default now());
     create table if not exists admin_sitzung(token text primary key, konto int not null references konto(id) on delete cascade, bis timestamptz not null);`;
 
@@ -68,6 +70,8 @@ module.exports = (K) => { // K: what konto.js lends us
     if (!r) throw new Nein('Diesen Spieler gibt es nicht. Prüfe den Namen.', 404);
     return r;
   }
+  async function schalterLaden() { const r = (await q("select wert from schalter where name='zu'")).rows[0]; if (r) try { schalter = { ...schalter, ...JSON.parse(r.wert) }; } catch { /* stays open */ } }
+  const zustand = () => ({ ...schalter, zu: schalter.zu && !(schalter.bis && Date.now() > schalter.bis) });
   async function neuigkeiten() {
     if (Date.now() - news.t > 60000) { news.L = (await q('select id,text,art from nachricht where bis>now() order by id desc limit 5')).rows; news.t = Date.now(); }
     return news.L;
@@ -144,6 +148,13 @@ module.exports = (K) => { // K: what konto.js lends us
   async function ziel(name) { const p = await person(name); return (await q('select * from konto where id=$1', [p.id])).rows[0]; }
   const A = {
     async ich(a) { return { name: a.name, rolle: a.rolle, skins: Object.fromEntries(Object.entries(SKINS).map(([k, s]) => [k, { name: s.name, art: s.art, stufe: s.stufe }])) }; },
+    async zustand() { const z = zustand(); return { ...z, bis: z.zu && z.bis ? wann(z.bis) : '', fest: K.festZu() }; },
+    async schalten(a, d) {
+      nurManager(a); const zu = d.zu === true, min = [0, 30, 60, 180, 720].includes(d.minuten) ? d.minuten : 0;
+      const n = { zu, text: zu ? klar(d.text, 180) : '', von: a.name, am: wann(new Date()), bis: zu && min ? Date.now() + min * 60000 : 0 };
+      await q("insert into schalter values('zu',$1) on conflict(name) do update set wert=$1", [JSON.stringify(n)]); schalter = n; if (zu) K.alleRaus();
+      await merke(a, zu ? 'Server offline gestellt' + (n.text ? ': ' + n.text : '') : 'Server online gestellt'); return { gut: zu ? 'Das Spiel ist jetzt offline.' : 'Das Spiel ist wieder online.' };
+    },
     async uebersicht() {
       const z = (await q("select (select count(*) from konto)::int konten,(select count(*) from konto where am>now()-interval '7 days')::int neu,(select count(*) from konto where sperre_bis>now())::int gesperrt,(select count(*) from geschenk)::int geschenke,(select count(*) from creator where aktiv)::int codes")).rows[0];
       const tage = (await q("select to_char(d,'DD.MM.') tag,(select count(*) from konto where (am at time zone 'Europe/Berlin')::date=d::date)::int n from generate_series((now() at time zone 'Europe/Berlin')::date-13,(now() at time zone 'Europe/Berlin')::date,'1 day') d")).rows;
@@ -240,5 +251,5 @@ module.exports = (K) => { // K: what konto.js lends us
       const o = await A[weg](await admin(req), d); return json(o, 200, o.raus ? { 'Set-Cookie': 'gk_admin=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Strict' } : {}), true;
     } catch (e) { if (!(e instanceof Nein)) console.error('Admin:', e.message); json({ fehler: e instanceof Nein ? e.message : 'Da ist etwas schiefgegangen.' }, e instanceof Nein ? e.code : 500); return true; }
   }
-  return { SCHEMA, API, http, rolle, sperre, geraetSperre: geraetMerk, creatorVon, gekauft, neuigkeiten, online };
+  return { SCHEMA, API, http, rolle, sperre, geraetSperre: geraetMerk, creatorVon, gekauft, neuigkeiten, online, schalterLaden, zustand };
 };

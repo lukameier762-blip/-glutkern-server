@@ -9,7 +9,8 @@ const PORT = Number(process.env.PORT) || 27470;
 const MAX_ROOM = 10, MAX_ROOMS = 200, MAX_PER_IP = 20, MAX_ALL = 800;
 const MAX_MSG = 64 * 1024, MAX_BYTES_S = 512 * 1024, MAX_MSGS_S = 400, MAX_BACKLOG = 2 * 1024 * 1024;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-// Pause: set WARTUNG to "an" and nobody gets into the game, "aus" opens it again
+// Pause: the admin panel has a switch for this (page "Server"). The setting below is the emergency brake:
+// set WARTUNG to "an" and nobody gets into the game, "aus" opens it again
 const ZU = /^(1|an|ja|on|true)$/i.test(String(process.env.WARTUNG || '').trim());
 const ZU_TEXT = String(process.env.WARTUNG_TEXT || '').trim().slice(0, 200);
 const rooms = new Map(); // code -> { code, ver, mode, open, public, peers: Map(id -> ws) }
@@ -93,8 +94,9 @@ const adresse = (q) => String(q.headers['x-forwarded-for'] || q.socket.remoteAdd
 const server = http.createServer(async (q, a) => {
   if (q.url === '/status') {
     const nachrichten = await konto.neuigkeiten();
-    a.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return a.end(JSON.stringify({ zu: ZU, text: ZU_TEXT, nachrichten }));
+    const z = konto.zustand();
+    a.writeHead(z || ZU ? 200 : 503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); // 503: the game keeps what it knew last
+    return a.end(JSON.stringify({ zu: ZU || !!(z && z.zu), text: ZU ? ZU_TEXT : z && z.zu ? z.text : '', nachrichten }));
   }
   if (await konto.http(q, a, adresse(q))) return;
   a.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -102,6 +104,7 @@ const server = http.createServer(async (q, a) => {
   for (const r of rooms.values()) n += r.peers.size;
   a.end(`Glutkern-Server laeuft. Spieler: ${n}, Raeume: ${rooms.size}\n`);
 });
+const zuFuer = (team) => { const z = konto.zustand(); return ZU || (!!(z && z.zu) && !team); }; // the team may still play while the game is closed
 const wss = new WebSocketServer({ server, maxPayload: MAX_MSG, perMessageDeflate: false });
 wss.on('connection', (ws, q) => {
   const ip = adresse(q);
@@ -126,7 +129,8 @@ wss.on('connection', (ws, q) => {
     ws.fragt = true; // look up which skins belong to this player, then let them in
     konto.einlass(m.k, m.g).then((e) => {
       if (e.sperre) { say(ws, { t: 'nein', grund: 'gebannt', text: `Du bist gebannt (${e.sperre.bis}). Grund: ${e.sperre.grund}` }); return ws.close(1000); }
-      ws.besitz = e.besitz; ws.konto = e.konto; ws.geraet = e.geraet; ws.fragt = false; if (ws.readyState === 1) control(ws, m);
+      if (zuFuer(e.team)) return ws.close(1013);
+      ws.team = e.team; ws.besitz = e.besitz; ws.konto = e.konto; ws.geraet = e.geraet; ws.fragt = false; if (ws.readyState === 1) control(ws, m);
     });
   });
 });
@@ -139,6 +143,6 @@ setInterval(() => {
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
 }, 20000);
-konto.verbinde(() => rooms.size, (id, g) => { for (const ws of wss.clients) if ((id && ws.konto === id) || (g && ws.geraet === g)) ws.close(1000); });
+konto.verbinde(() => rooms.size, (id, g) => { for (const ws of wss.clients) if ((id && ws.konto === id) || (g && ws.geraet === g)) ws.close(1000); }, () => { for (const ws of wss.clients) if (!ws.team) ws.close(1013); }, ZU);
 konto.start();
 server.listen(PORT, () => console.log('Glutkern-Server laeuft auf Port ' + PORT + (ZU ? ' · PAUSE: niemand kommt ins Spiel' : '')));
