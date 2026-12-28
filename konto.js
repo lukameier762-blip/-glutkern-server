@@ -51,7 +51,7 @@ async function start() {
         create index if not exists b_konto on bestellung(konto); create index if not exists b_zahlung on bestellung(zahlung);
         create table if not exists widerruf(id serial primary key, bestellung text not null, name text not null, mail text not null, ergebnis text not null, am timestamptz not null default now());`);
       await q(G.SCHEMA); await q(T.SCHEMA); await q(R.SCHEMA); await q(W.SCHEMA); await G.schalterLaden();
-      bereit = true; console.log('Datenbank bereit'); return;
+      bereit = true; console.log('Datenbank bereit'); W.dateien().catch(() => {}); return;
     } catch (e) { console.error('Datenbank nicht erreichbar:', e.message); await new Promise((r) => setTimeout(r, Math.min(60000, 3000 * (i + 1)))); }
   }
 }
@@ -78,8 +78,8 @@ function wahl(art, n, d, bis = 7) { // bis = newest version whose skins this gam
   return out;
 }
 const TEAM = Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'Team');
-const OG = Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'OG');
-const angebot = (d = tag(), bis = 7) => [OG[d % OG.length], ...wahl('fig', 8, d, bis), ...wahl('waf', 9, d, bis), ...wahl('hac', 3, d, bis), ...wahl('gle', 3, d, bis)];
+const OG = Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'OG'), ogs = (bis) => (bis > 7 ? Object.keys(SKINS).filter((k) => SKINS[k].stufe === 'OG' && (SKINS[k].ab || 0) <= bis) : OG);
+const angebot = (d = tag(), bis = 7) => [ogs(bis)[d % ogs(bis).length], ...wahl('fig', 8, d, bis), ...wahl('waf', 9, d, bis), ...wahl('hac', 3, d, bis), ...wahl('gle', 3, d, bis)];
 const angebotAlt = (d = tag()) => [...wahl('fig', 4, d, 0), ...wahl('waf', 6, d, 0), ...wahl('hac', 3, d, 0), ...wahl('gle', 3, d, 0)]; // games before 5.0 do not know the new skins
 const klein = (L) => [...L.filter((k) => SKINS[k].art === 'fig').slice(0, 2), ...L.filter((k) => SKINS[k].art === 'waf').slice(0, 4)]; // what games before 3.2 can show
 const modusFuer = (name) => (MODUS === 'test' ? (TESTER.includes(name.toLowerCase()) ? 'test' : 'aus') : MODUS);
@@ -88,7 +88,7 @@ function preis(id, modus) { // f = Funken (earned), k = Kristalle (bought)
   if (modus === 'aus') return { f: s.funken, k: 0 };
   return { f: 0, k: s.kristalle }; // with payment on, skins cost Kristalle only
 }
-const laden = (modus) => ({ tag: tag(), konten: bereit, modus, angebot: klein(angebotAlt()), angebot2: angebotAlt(), angebot3: angebot(tag(), 5), angebot4: angebot(), preise: Object.fromEntries(Object.keys(SKINS).map((k) => [k, preis(k, modus)])), kr_pro_euro: 100 / CENT_PRO_KR, kr_min: KR_MIN, kr_max: KR_MAX });
+const laden = (modus) => ({ tag: tag(), konten: bereit, modus, angebot: klein(angebotAlt()), angebot2: angebotAlt(), angebot3: angebot(tag(), 5), angebot4: angebot(), angebot5: angebot(tag(), 8), preise: Object.fromEntries(Object.keys(SKINS).map((k) => [k, preis(k, modus)])), kr_pro_euro: 100 / CENT_PRO_KR, kr_min: KR_MIN, kr_max: KR_MAX });
 
 // ---------- small helpers ----------
 class Nein extends Error { constructor(t, c = 400) { super(t); this.code = c; } }
@@ -206,7 +206,7 @@ const API = {
   },
   async kaufen(req, d) {
     const k = await wer(req), id = String(d.skin || ''), mit = d.mit === 'k' ? 'kristalle' : 'funken';
-    if (!Object.hasOwn(SKINS, id) || SKINS[id].stufe === 'Pfad' || !(angebot().includes(id) || angebot(tag(), 5).includes(id) || angebotAlt().includes(id))) throw new Nein('Das gibt es heute nicht im Laden.');
+    if (!Object.hasOwn(SKINS, id) || SKINS[id].stufe === 'Pfad' || !(angebot().includes(id) || angebot(tag(), 8).includes(id) || angebot(tag(), 5).includes(id) || angebotAlt().includes(id))) throw new Nein('Das gibt es heute nicht im Laden.');
     const p = preis(id, modusFuer(k.name))[mit === 'kristalle' ? 'k' : 'f'];
     if (!p) throw new Nein('Dafür kann man das nicht kaufen.');
     if (d.preis !== p) throw new Nein('Der Preis hat sich geändert. Schau nochmal nach.', 409); // buyers pay exactly what they saw
@@ -235,7 +235,7 @@ const G = require('./gemein')({ q, tx, Nein, zuviel, hash, geheim, stimmt, SKINS
 Object.assign(API, G.API);
 const R = require('./rang')({ q, tx, Nein, zuviel, wer, stand, SKINS, bereit: () => bereit });
 G.dazu(R.ADMIN);
-const W = require('./werkbank')({ q, tx, Nein, zuviel, wer, G, vergissKonto });
+const W = require('./werkbank')({ q, tx, Nein, zuviel, wer, G, vergissKonto, SKINS });
 G.dazu(W.panel);
 const T = require('./tor')({ q, tx, Nein, zuviel, hash, geheim, stimmt, wer, stand, sitzung, zeichen, nameOk, pwOk, SKINS, vergissKonto, FUNKEN_START, MODUS });
 if (T.AN) for (const w of ['neu', 'anmelden', 'vergessen']) API[w] = async () => { throw new Nein('Anmelden geht jetzt im Launcher Funkenwerk. Starte das Spiel von dort.'); }; // no way around the code
@@ -363,7 +363,7 @@ async function http(req, res, ip) { // true when the request was handled here
       const f = API[pfad.slice(5)];
       if (!Object.hasOwn(API, pfad.slice(5)) || !post) throw new Nein('Gibt es nicht.', 404);
       let d = {};
-      try { d = JSON.parse((await lesen(req, pfad === '/api/werkbank_senden' ? 3200000 : 6000)).toString() || '{}'); } catch (e) { if (e instanceof Nein) throw e; throw new Nein('Ungültig.'); }
+      try { d = JSON.parse((await lesen(req, pfad === '/api/werkbank_senden' ? 14000000 : /_inhalt$|_holen$/.test(pfad) ? 60000 : 6000)).toString() || '{}'); } catch (e) { if (e instanceof Nein) throw e; throw new Nein('Ungültig.'); }
       return json(await f(req, d && typeof d === 'object' ? d : {}, ip)), true;
     }
     const form = post ? Object.fromEntries(new URLSearchParams((await lesen(req, 4000)).toString())) : {};

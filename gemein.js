@@ -14,6 +14,7 @@ module.exports = (K) => { // K: what konto.js lends us
   const einladung = new Map(); // account id -> [{ von, code, t }]
   let news = { t: 0, L: [] };
   let schalter = { zu: false, text: '', von: '', am: '', bis: 0 }; // the game is closed for everybody but the team
+  const istChef = (k) => CHEF.includes(k.klein); // the owner
   const rolle = (k) => (CHEF.includes(k.klein) ? 'manager' : k.rolle || '');
   const wann = (d) => (d ? new Date(d).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const klar = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
@@ -148,7 +149,7 @@ module.exports = (K) => { // K: what konto.js lends us
   const zeile = (k) => ({ name: k.name, rolle: rolle(k), dev: k.entwickler === true, funken: k.funken, kristalle: k.kristalle, seit: wann(k.am), zuletzt: wann(k.zuletzt), online: !!da(k.id), wo: (da(k.id) || {}).wo || '', sperre: sperre(k), arena: k.arena | 0, xp: k.xp | 0, runden: k.runden | 0, siege: k.siege | 0, kills: k.kills | 0, rang_aus: !!k.rang_aus });
   async function ziel(name) { const p = await person(name); return (await q('select * from konto where id=$1', [p.id])).rows[0]; }
   const A = {
-    async ich(a) { return { name: a.name, rolle: a.rolle, skins: Object.fromEntries(Object.entries(SKINS).map(([k, s]) => [k, { name: s.name, art: s.art, stufe: s.stufe }])) }; },
+    async ich(a) { return { name: a.name, rolle: a.rolle, chef: istChef({ klein: String(a.name).toLowerCase() }), skins: Object.fromEntries(Object.entries(SKINS).map(([k, s]) => [k, { name: s.name, art: s.art, stufe: s.stufe }])) }; },
     async zustand() { const z = zustand(); return { ...z, bis: z.zu && z.bis ? wann(z.bis) : '', fest: K.festZu(), mail: K.mail() }; },
     async schalten(a, d) {
       nurManager(a); const zu = d.zu === true, min = [0, 30, 60, 180, 720].includes(d.minuten) ? d.minuten : 0;
@@ -253,5 +254,5 @@ module.exports = (K) => { // K: what konto.js lends us
       const o = await A[weg](await admin(req), d); return json(o, 200, o.raus ? { 'Set-Cookie': 'gk_admin=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Strict' } : {}), true;
     } catch (e) { if (!(e instanceof Nein)) console.error('Admin:', e.message); json({ fehler: e instanceof Nein ? e.message : 'Da ist etwas schiefgegangen.' }, e instanceof Nein ? e.code : 500); return true; }
   }
-  return { SCHEMA, API, http, rolle, sperre, geraetSperre: geraetMerk, creatorVon, gekauft, neuigkeiten, online, schalterLaden, zustand, anzahl: () => [...online.values()].filter((o) => Date.now() - o.t < 70000).length, dazu: (f) => Object.assign(A, f(merke, nurManager, ziel)) };
+  return { SCHEMA, API, http, istChef, rolle, sperre, geraetSperre: geraetMerk, creatorVon, gekauft, neuigkeiten, online, schalterLaden, zustand, anzahl: () => [...online.values()].filter((o) => Date.now() - o.t < 70000).length, dazu: (f) => Object.assign(A, f(merke, nurManager, ziel)) };
 };
