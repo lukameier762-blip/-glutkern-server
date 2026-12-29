@@ -13,7 +13,7 @@ module.exports = (K) => {
     create table if not exists wb2_stand(nr serial primary key, ver text not null, titel text not null, name text not null, von text not null, dateien text not null, geaendert text not null default '[]', aktiv boolean not null default true, am timestamptz not null default now());`;
   const FEST = (p) => p === 'scripts/vor.gd' || p === 'scripts/werkbank.gd' || p.startsWith('scripts/wb_'); // the loader and the Werkbank itself
   const HEIKEL = { 'scripts/konto.gd': 'Diese Datei macht die Anmeldung und das Konto. Ein Fehler hier kann Konten in Gefahr bringen.', 'scripts/owner.gd': 'Diese Datei macht dein Besitzer-Menü. Ein Fehler hier kann es für andere öffnen.', 'scripts/upd.gd': 'Diese Datei macht Updates und die Sperre vom Server.' };
-  const PFAD = /^(scripts\/[a-z0-9_]{1,40}\.gd|shaders\/[a-z0-9_]{1,40}\.(gdshader|gdshaderinc)|(karten|modelle|skins|daten)\/[a-z0-9_]{1,40}\.json|assets\/([a-z0-9_]{1,30}\/){0,3}[a-z0-9_]{1,50}\.(png|jpg|ogg|wav|glb))$/;
+  const PFAD = /^(scripts\/[a-z0-9_]{1,40}\.gd|shaders\/[a-z0-9_]{1,40}\.(gdshader|gdshaderinc)|(karten|modelle|skins|daten|animationen|effekte|stoffe|logik)\/[a-z0-9_]{1,40}\.json|assets\/([a-z0-9_]{1,30}\/){0,3}[a-z0-9_]{1,50}\.(png|jpg|ogg|wav|glb))$/;
   const BIN = /\.(png|jpg|ogg|wav|glb)$/;
   const MAX_TEXT = 1200000, MAX_BIN = 5600000, MAX_ALLES = 12000000, MAX_DATEIEN = 120; // characters
   const sha = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
